@@ -1,0 +1,114 @@
+{
+  "description": "Modification B: Classical x Avant-Garde fusion — replace barrel vault with parametric wave-shell glass canopy, add organic curved 2F cantilevered viewing terrace on East gallery, and add helical spiral stair to 3F",
+  "set_meta": {
+    "name": "R.P.D. Main Hall (V2 Avant-Garde Fusion)",
+    "description": "Expanded classical atrium fused with a freeform parametric wave-shell glass canopy, organic spline cantilevered viewing deck on 2F East, and a sculptural spiral stair to 3F"
+  },
+  "set_camera_presets": [
+    {"name": "中庭人视点 (1.7m)", "position": [0.0, -11.8, 1.7], "target": [1.0, 3.5, 7.2]},
+    {"name": "鸟瞰全景", "position": [27.0, -31.0, 24.0], "target": [0.0, 0.0, 6.2]},
+    {"name": "悬挑观景台视角", "position": [5.8, -1.5, 6.9], "target": [-2.5, 3.0, 4.5]},
+    {"name": "正剖面视图", "position": [36.0, 0.0, 7.5], "target": [0.0, 0.0, 6.8]}
+  ],
+  "upsert_elements": [
+    {
+      "id": "atrium_skylight",
+      "kind": "ribbed_skylight",
+      "style": "wave_shell",
+      "level": "L3",
+      "material": "dark_steel",
+      "glass_material": "glass",
+      "center_xy": [0.0, "-$gal_w * 0.25"],
+      "span_x": "$hall_w - 2 * $gal_w + 0.8",
+      "span_y": "$hall_d - 1.5 * $gal_w + 0.8",
+      "z_base": "$eave_z",
+      "rise": 3.4,
+      "orientation": "y",
+      "rib_spacing": 2.8,
+      "rib_width": 0.22,
+      "rib_depth": 0.34,
+      "purlin_count": 5,
+      "glass_thickness": 0.06,
+      "wave_amplitude": 1.35,
+      "wave_frequency": 1.5
+    },
+    {
+      "id": "east_cantilever_terrace",
+      "kind": "extrude",
+      "category": "slab",
+      "level": "L2",
+      "material": "oak_wood",
+      "profile": {
+        "kind": "spline",
+        "points": [
+          [9.0, -5.2],
+          [6.8, -4.6],
+          [4.6, -2.6],
+          [4.1, 0.0],
+          [4.8, 2.7],
+          [7.0, 4.5],
+          [9.0, 5.0]
+        ]
+      },
+      "z_base": "$l2_z - 0.32",
+      "height": 0.32
+    },
+    {
+      "id": "east_cantilever_railing",
+      "kind": "balustrade",
+      "level": "L2",
+      "material": "dark_steel",
+      "points": [
+        [8.6, -4.9],
+        [6.7, -4.3],
+        [4.8, -2.4],
+        [4.35, 0.0],
+        [5.0, 2.5],
+        [6.9, 4.2],
+        [8.6, 4.7]
+      ],
+      "z_base": "$l2_z",
+      "height": 1.05,
+      "style": "modern",
+      "post_spacing": 0.75,
+      "thickness": 0.10
+    },
+    {
+      "id": "corner_spiral_stair_l3",
+      "kind": "stair",
+      "style": "spiral",
+      "level": "L2",
+      "material": "dark_steel",
+      "origin": ["-10.6", "-9.8", "$l2_z"],
+      "total_rise": "$l3_z - $l2_z",
+      "target_riser": 0.175,
+      "tread_depth": 0.28,
+      "inner_radius": 0.32,
+      "outer_radius": 1.85,
+      "total_angle_deg": 330.0,
+      "has_handrails": true
+    },
+    {
+      "id": "l3_west_lookout_platform",
+      "kind": "extrude",
+      "category": "slab",
+      "level": "L3",
+      "material": "oak_wood",
+      "profile": {
+        "kind": "rectangle",
+        "width": 3.8,
+        "depth": 5.2,
+        "center": ["-10.6", "-6.2"]
+      },
+      "z_base": "$l3_z - 0.28",
+      "height": 0.28
+    },
+    {
+      "id": "fig_terrace_observer",
+      "kind": "scale_figure",
+      "level": "L2",
+      "position": [5.1, -0.3, "$l2_z"],
+      "yaw_deg": 90.0
+    }
+  ]
+}

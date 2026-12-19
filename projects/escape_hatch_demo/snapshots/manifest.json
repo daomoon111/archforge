@@ -1,0 +1,107 @@
+{
+  "status": "ok",
+  "model": "Escape Hatch Pavilion",
+  "backend": "software_fallback",
+  "browser_binary": null,
+  "width": 1280,
+  "height": 800,
+  "units": "m (Z-up)",
+  "view_count": 5,
+  "views": [
+    {
+      "name": "iso_sw",
+      "file": "iso_sw.png",
+      "path": "projects/escape_hatch_demo/snapshots/iso_sw.png",
+      "size_bytes": 37282,
+      "eye": [
+        -17.953,
+        -19.009,
+        15.363
+      ],
+      "target": [
+        0.0,
+        0.0,
+        4.585
+      ],
+      "fov": 42.0,
+      "cutZ": null,
+      "clayMode": false
+    },
+    {
+      "name": "iso_ne",
+      "file": "iso_ne.png",
+      "path": "projects/escape_hatch_demo/snapshots/iso_ne.png",
+      "size_bytes": 30619,
+      "eye": [
+        17.953,
+        19.009,
+        15.363
+      ],
+      "target": [
+        0.0,
+        0.0,
+        4.585
+      ],
+      "fov": 42.0,
+      "cutZ": null,
+      "clayMode": false
+    },
+    {
+      "name": "eye_entry",
+      "file": "eye_entry.png",
+      "path": "projects/escape_hatch_demo/snapshots/eye_entry.png",
+      "size_bytes": 42939,
+      "eye": [
+        0.0,
+        -15.616,
+        1.7
+      ],
+      "target": [
+        0.0,
+        0.0,
+        3.8
+      ],
+      "fov": 48.0,
+      "cutZ": null,
+      "clayMode": false
+    },
+    {
+      "name": "eye_interior",
+      "file": "eye_interior.png",
+      "path": "projects/escape_hatch_demo/snapshots/eye_interior.png",
+      "size_bytes": 51624,
+      "eye": [
+        -2.688,
+        -3.584,
+        1.7
+      ],
+      "target": [
+        2.016,
+        2.304,
+        3.2
+      ],
+      "fov": 56.0,
+      "cutZ": null,
+      "clayMode": false
+    },
+    {
+      "name": "plan_cut",
+      "file": "plan_cut.png",
+      "path": "projects/escape_hatch_demo/snapshots/plan_cut.png",
+      "size_bytes": 10729,
+      "eye": [
+        0.0,
+        -0.05,
+        33.88
+      ],
+      "target": [
+        0.0,
+        0.0,
+        2.117
+      ],
+      "fov": 40.0,
+      "cutZ": 4.09,
+      "clayMode": false
+    }
+  ]
+}

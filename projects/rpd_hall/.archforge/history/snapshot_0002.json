@@ -1,0 +1,951 @@
+{
+  "name": "R.P.D. Main Hall (V1 Classic)",
+  "description": "Triple-height classical museum-turned-police-station atrium built purely from parametric archforge Design Gene",
+  "units": "m",
+  "params": {
+    "hall_w": 22.0,
+    "hall_d": 26.0,
+    "wall_t": 0.75,
+    "gal_w": 4.2,
+    "l2_z": 5.2,
+    "l3_z": 10.6,
+    "eave_z": 12.2,
+    "vault_rise": 3.8
+  },
+  "levels": [
+    {
+      "id": "L1",
+      "name": "1F Main Hall",
+      "elevation": 0.0,
+      "floor_to_floor": 5.2
+    },
+    {
+      "id": "B1",
+      "name": "Underground Secret Shaft",
+      "elevation": -3.2,
+      "floor_to_floor": 3.2
+    },
+    {
+      "id": "L2",
+      "name": "2F Ring Gallery",
+      "elevation": 5.2,
+      "floor_to_floor": 5.4
+    },
+    {
+      "id": "L3",
+      "name": "3F Clerestory & Skylight",
+      "elevation": 10.6,
+      "floor_to_floor": 5.4
+    }
+  ],
+  "camera_presets": [
+    {
+      "name": "中庭人视点 (1.7m)",
+      "position": [
+        0.0,
+        -10.8,
+        1.7
+      ],
+      "target": [
+        0.0,
+        3.8,
+        6.2
+      ]
+    },
+    {
+      "name": "鸟瞰全景",
+      "position": [
+        24.0,
+        -28.0,
+        22.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        5.5
+      ]
+    },
+    {
+      "name": "二层环廊俯瞰",
+      "position": [
+        -8.4,
+        -5.0,
+        6.9
+      ],
+      "target": [
+        1.8,
+        2.8,
+        2.2
+      ]
+    },
+    {
+      "name": "正剖面视图",
+      "position": [
+        32.0,
+        0.0,
+        7.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        6.5
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "slab_1f_main",
+      "kind": "extrude",
+      "category": "slab",
+      "level": "L1",
+      "material": "travertine",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$hall_w + 2 * $wall_t",
+        "depth": "$hall_d + 2 * $wall_t"
+      },
+      "z_base": -0.45,
+      "height": 0.45,
+      "voids": [
+        {
+          "kind": "box",
+          "center_xy": [
+            0.0,
+            0.6
+          ],
+          "z_base": -0.6,
+          "size": [
+            2.4,
+            2.4,
+            0.8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "secret_shaft_collar",
+      "kind": "extrude",
+      "category": "wall",
+      "level": "B1",
+      "material": "concrete",
+      "profile": {
+        "kind": "rectangle",
+        "width": 3.4,
+        "depth": 3.4,
+        "center": [
+          0.0,
+          0.6
+        ]
+      },
+      "z_base": -3.2,
+      "height": 2.75,
+      "voids": [
+        {
+          "kind": "box",
+          "center_xy": [
+            0.0,
+            0.6
+          ],
+          "z_base": -3.0,
+          "size": [
+            2.4,
+            2.4,
+            2.8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wall_west",
+      "kind": "extrude",
+      "category": "wall",
+      "level": "L1",
+      "material": "warm_stone",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$wall_t",
+        "depth": "$hall_d + 2 * $wall_t",
+        "center": [
+          "-$hall_w / 2 - $wall_t / 2",
+          0.0
+        ]
+      },
+      "z_base": 0.0,
+      "height": "$eave_z",
+      "voids": [
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "-$hall_w / 2 - $wall_t / 2",
+            -3.0
+          ],
+          "z_base": 0.0,
+          "width": 3.2,
+          "spring_height": 2.6,
+          "arch_rise": 1.4,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "-$hall_w / 2 - $wall_t / 2",
+            5.0
+          ],
+          "z_base": 0.0,
+          "width": 2.8,
+          "spring_height": 2.4,
+          "arch_rise": 1.2,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "-$hall_w / 2 - $wall_t / 2",
+            -3.0
+          ],
+          "z_base": "$l2_z",
+          "width": 2.6,
+          "spring_height": 2.4,
+          "arch_rise": 1.1,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "-$hall_w / 2 - $wall_t / 2",
+            5.0
+          ],
+          "z_base": "$l2_z",
+          "width": 2.6,
+          "spring_height": 2.4,
+          "arch_rise": 1.1,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        }
+      ]
+    },
+    {
+      "id": "wall_east",
+      "kind": "extrude",
+      "category": "wall",
+      "level": "L1",
+      "material": "warm_stone",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$wall_t",
+        "depth": "$hall_d + 2 * $wall_t",
+        "center": [
+          "$hall_w / 2 + $wall_t / 2",
+          0.0
+        ]
+      },
+      "z_base": 0.0,
+      "height": "$eave_z",
+      "voids": [
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "$hall_w / 2 + $wall_t / 2",
+            -3.0
+          ],
+          "z_base": 0.0,
+          "width": 3.2,
+          "spring_height": 2.6,
+          "arch_rise": 1.4,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "$hall_w / 2 + $wall_t / 2",
+            5.0
+          ],
+          "z_base": 0.0,
+          "width": 2.8,
+          "spring_height": 2.4,
+          "arch_rise": 1.2,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "$hall_w / 2 + $wall_t / 2",
+            -3.0
+          ],
+          "z_base": "$l2_z",
+          "width": 2.6,
+          "spring_height": 2.4,
+          "arch_rise": 1.1,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            "$hall_w / 2 + $wall_t / 2",
+            5.0
+          ],
+          "z_base": "$l2_z",
+          "width": 2.6,
+          "spring_height": 2.4,
+          "arch_rise": 1.1,
+          "depth": 1.4,
+          "rotation_deg": 90.0
+        }
+      ]
+    },
+    {
+      "id": "wall_north",
+      "kind": "extrude",
+      "category": "wall",
+      "level": "L1",
+      "material": "warm_stone",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$hall_w",
+        "depth": "$wall_t",
+        "center": [
+          0.0,
+          "$hall_d / 2 + $wall_t / 2"
+        ]
+      },
+      "z_base": 0.0,
+      "height": "$eave_z",
+      "voids": [
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            0.0,
+            "$hall_d / 2 + $wall_t / 2"
+          ],
+          "z_base": "$l2_z",
+          "width": 3.4,
+          "spring_height": 2.8,
+          "arch_rise": 1.5,
+          "depth": 1.4,
+          "rotation_deg": 0.0
+        }
+      ]
+    },
+    {
+      "id": "wall_south_entrance",
+      "kind": "extrude",
+      "category": "wall",
+      "level": "L1",
+      "material": "warm_stone",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$hall_w",
+        "depth": "$wall_t",
+        "center": [
+          0.0,
+          "-$hall_d / 2 - $wall_t / 2"
+        ]
+      },
+      "z_base": 0.0,
+      "height": "$eave_z",
+      "voids": [
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            0.0,
+            "-$hall_d / 2 - $wall_t / 2"
+          ],
+          "z_base": 0.0,
+          "width": 4.4,
+          "spring_height": 3.2,
+          "arch_rise": 2.0,
+          "depth": 1.4,
+          "rotation_deg": 0.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            -5.8,
+            "-$hall_d / 2 - $wall_t / 2"
+          ],
+          "z_base": 6.4,
+          "width": 2.8,
+          "spring_height": 2.6,
+          "arch_rise": 1.3,
+          "depth": 1.4,
+          "rotation_deg": 0.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            0.0,
+            "-$hall_d / 2 - $wall_t / 2"
+          ],
+          "z_base": 6.4,
+          "width": 3.6,
+          "spring_height": 2.6,
+          "arch_rise": 1.6,
+          "depth": 1.4,
+          "rotation_deg": 0.0
+        },
+        {
+          "kind": "arch_opening",
+          "center_xy": [
+            5.8,
+            "-$hall_d / 2 - $wall_t / 2"
+          ],
+          "z_base": 6.4,
+          "width": 2.8,
+          "spring_height": 2.6,
+          "arch_rise": 1.3,
+          "depth": 1.4,
+          "rotation_deg": 0.0
+        }
+      ]
+    },
+    {
+      "id": "reception_desk",
+      "kind": "extrude",
+      "category": "monument",
+      "level": "L1",
+      "material": "dark_wood",
+      "profile": {
+        "kind": "polygon",
+        "points": [
+          [
+            -3.4,
+            -7.8
+          ],
+          [
+            3.4,
+            -7.8
+          ],
+          [
+            3.4,
+            -5.6
+          ],
+          [
+            2.5,
+            -5.6
+          ],
+          [
+            2.5,
+            -6.9
+          ],
+          [
+            -2.5,
+            -6.9
+          ],
+          [
+            -2.5,
+            -5.6
+          ],
+          [
+            -3.4,
+            -5.6
+          ]
+        ]
+      },
+      "z_base": 0.0,
+      "height": 1.12
+    },
+    {
+      "id": "statue_step_base",
+      "kind": "extrude",
+      "category": "monument",
+      "level": "L1",
+      "material": "marble",
+      "profile": {
+        "kind": "rectangle",
+        "width": 4.4,
+        "depth": 4.4,
+        "center": [
+          0.0,
+          0.6
+        ]
+      },
+      "z_base": 0.0,
+      "height": 0.55,
+      "voids": [
+        {
+          "kind": "box",
+          "center_xy": [
+            0.0,
+            0.6
+          ],
+          "z_base": -0.1,
+          "size": [
+            2.4,
+            2.4,
+            0.75
+          ]
+        }
+      ]
+    },
+    {
+      "id": "statue_pedestal_cap",
+      "kind": "extrude",
+      "category": "monument",
+      "level": "L1",
+      "material": "marble",
+      "profile": {
+        "kind": "rectangle",
+        "width": 2.9,
+        "depth": 2.9,
+        "center": [
+          0.0,
+          0.6
+        ]
+      },
+      "z_base": 0.55,
+      "height": 1.55
+    },
+    {
+      "id": "goddess_monument_sculpture",
+      "kind": "loft",
+      "category": "monument",
+      "level": "L1",
+      "material": "bronze",
+      "sections": [
+        {
+          "z": 2.1,
+          "profile": {
+            "kind": "circle",
+            "radius": 0.85,
+            "center": [
+              0.0,
+              0.6
+            ]
+          },
+          "scale": 1.0,
+          "twist_deg": 0.0
+        },
+        {
+          "z": 3.5,
+          "profile": {
+            "kind": "polygon",
+            "points": [
+              [
+                -0.65,
+                0.0
+              ],
+              [
+                0.0,
+                0.65
+              ],
+              [
+                0.65,
+                0.0
+              ],
+              [
+                0.0,
+                -0.65
+              ]
+            ],
+            "center": [
+              0.0,
+              0.6
+            ]
+          },
+          "scale": 0.95,
+          "twist_deg": 20.0
+        },
+        {
+          "z": 5.1,
+          "profile": {
+            "kind": "polygon",
+            "points": [
+              [
+                -1.15,
+                0.0
+              ],
+              [
+                0.0,
+                0.42
+              ],
+              [
+                1.15,
+                0.0
+              ],
+              [
+                0.0,
+                -0.42
+              ]
+            ],
+            "center": [
+              0.0,
+              0.6
+            ]
+          },
+          "scale": 1.0,
+          "twist_deg": 0.0
+        },
+        {
+          "z": 6.1,
+          "profile": {
+            "kind": "circle",
+            "radius": 0.32,
+            "center": [
+              0.0,
+              0.6
+            ]
+          },
+          "scale": 1.0,
+          "twist_deg": 0.0
+        }
+      ]
+    },
+    {
+      "id": "grand_ceremonial_stair",
+      "kind": "stair",
+      "style": "grand_split",
+      "level": "L1",
+      "material": "warm_stone",
+      "origin": [
+        0.0,
+        3.0,
+        0.0
+      ],
+      "direction_deg": 90.0,
+      "total_rise": "$l2_z",
+      "width": 4.2,
+      "target_riser": 0.165,
+      "tread_depth": 0.32,
+      "landing_ratio": 0.56,
+      "landing_depth": 2.4,
+      "upper_wing_width": 2.4,
+      "has_stringers": true,
+      "has_handrails": true
+    },
+    {
+      "id": "arcade_1f_west",
+      "kind": "arcade",
+      "level": "L1",
+      "material": "warm_stone",
+      "start": [
+        "-$hall_w / 2 + $gal_w",
+        "-$hall_d / 2 + 1.2"
+      ],
+      "end": [
+        "-$hall_w / 2 + $gal_w",
+        "$hall_d / 2 - $gal_w"
+      ],
+      "z_base": 0.0,
+      "target_bay_width": 3.6,
+      "column_height": 3.1,
+      "arch_rise": 1.4,
+      "spandrel_height": 0.7,
+      "wall_thickness": 0.62,
+      "pier_width": 0.72,
+      "arch_style": "semicircular"
+    },
+    {
+      "id": "arcade_1f_east",
+      "kind": "arcade",
+      "level": "L1",
+      "material": "warm_stone",
+      "start": [
+        "$hall_w / 2 - $gal_w",
+        "-$hall_d / 2 + 1.2"
+      ],
+      "end": [
+        "$hall_w / 2 - $gal_w",
+        "$hall_d / 2 - $gal_w"
+      ],
+      "z_base": 0.0,
+      "target_bay_width": 3.6,
+      "column_height": 3.1,
+      "arch_rise": 1.4,
+      "spandrel_height": 0.7,
+      "wall_thickness": 0.62,
+      "pier_width": 0.72,
+      "arch_style": "semicircular"
+    },
+    {
+      "id": "slab_2f_u_gallery",
+      "kind": "extrude",
+      "category": "slab",
+      "level": "L2",
+      "material": "travertine",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$hall_w",
+        "depth": "$hall_d"
+      },
+      "z_base": "$l2_z - 0.35",
+      "height": 0.35,
+      "voids": [
+        {
+          "kind": "box",
+          "center_xy": [
+            0.0,
+            "-$gal_w / 2"
+          ],
+          "z_base": "$l2_z - 0.5",
+          "size": [
+            "$hall_w - 2 * $gal_w",
+            "$hall_d - $gal_w + 0.2",
+            0.7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "balustrade_2f_west",
+      "kind": "balustrade",
+      "level": "L2",
+      "material": "dark_wood",
+      "points": [
+        [
+          "-$hall_w / 2 + $gal_w + 0.1",
+          "-$hall_d / 2 + 0.4"
+        ],
+        [
+          "-$hall_w / 2 + $gal_w + 0.1",
+          "$hall_d / 2 - $gal_w - 0.1"
+        ]
+      ],
+      "z_base": "$l2_z",
+      "height": 1.08,
+      "style": "classical",
+      "post_spacing": 0.65,
+      "thickness": 0.18
+    },
+    {
+      "id": "balustrade_2f_east",
+      "kind": "balustrade",
+      "level": "L2",
+      "material": "dark_wood",
+      "points": [
+        [
+          "$hall_w / 2 - $gal_w - 0.1",
+          "-$hall_d / 2 + 0.4"
+        ],
+        [
+          "$hall_w / 2 - $gal_w - 0.1",
+          "$hall_d / 2 - $gal_w - 0.1"
+        ]
+      ],
+      "z_base": "$l2_z",
+      "height": 1.08,
+      "style": "classical",
+      "post_spacing": 0.65,
+      "thickness": 0.18
+    },
+    {
+      "id": "balustrade_2f_north_west",
+      "kind": "balustrade",
+      "level": "L2",
+      "material": "dark_wood",
+      "points": [
+        [
+          "-$hall_w / 2 + $gal_w + 0.1",
+          "$hall_d / 2 - $gal_w - 0.1"
+        ],
+        [
+          -4.2,
+          "$hall_d / 2 - $gal_w - 0.1"
+        ]
+      ],
+      "z_base": "$l2_z",
+      "height": 1.08,
+      "style": "classical",
+      "post_spacing": 0.65,
+      "thickness": 0.18
+    },
+    {
+      "id": "balustrade_2f_north_east",
+      "kind": "balustrade",
+      "level": "L2",
+      "material": "dark_wood",
+      "points": [
+        [
+          4.2,
+          "$hall_d / 2 - $gal_w - 0.1"
+        ],
+        [
+          "$hall_w / 2 - $gal_w - 0.1",
+          "$hall_d / 2 - $gal_w - 0.1"
+        ]
+      ],
+      "z_base": "$l2_z",
+      "height": 1.08,
+      "style": "classical",
+      "post_spacing": 0.65,
+      "thickness": 0.18
+    },
+    {
+      "id": "arcade_2f_west",
+      "kind": "arcade",
+      "level": "L2",
+      "material": "warm_stone",
+      "start": [
+        "-$hall_w / 2 + $gal_w",
+        "-$hall_d / 2 + 1.2"
+      ],
+      "end": [
+        "-$hall_w / 2 + $gal_w",
+        "$hall_d / 2 - $gal_w"
+      ],
+      "z_base": "$l2_z",
+      "target_bay_width": 3.6,
+      "column_height": 3.3,
+      "arch_rise": 1.45,
+      "spandrel_height": 2.25,
+      "wall_thickness": 0.56,
+      "pier_width": 0.68,
+      "arch_style": "semicircular"
+    },
+    {
+      "id": "arcade_2f_east",
+      "kind": "arcade",
+      "level": "L2",
+      "material": "warm_stone",
+      "start": [
+        "$hall_w / 2 - $gal_w",
+        "-$hall_d / 2 + 1.2"
+      ],
+      "end": [
+        "$hall_w / 2 - $gal_w",
+        "$hall_d / 2 - $gal_w"
+      ],
+      "z_base": "$l2_z",
+      "target_bay_width": 3.6,
+      "column_height": 3.3,
+      "arch_rise": 1.45,
+      "spandrel_height": 2.25,
+      "wall_thickness": 0.56,
+      "pier_width": 0.68,
+      "arch_style": "semicircular"
+    },
+    {
+      "id": "arcade_2f_north",
+      "kind": "arcade",
+      "level": "L2",
+      "material": "warm_stone",
+      "start": [
+        "-$hall_w / 2 + $gal_w",
+        "$hall_d / 2 - $gal_w"
+      ],
+      "end": [
+        "$hall_w / 2 - $gal_w",
+        "$hall_d / 2 - $gal_w"
+      ],
+      "z_base": "$l2_z",
+      "target_bay_width": 3.4,
+      "column_height": 3.3,
+      "arch_rise": 1.45,
+      "spandrel_height": 2.25,
+      "wall_thickness": 0.56,
+      "pier_width": 0.68,
+      "arch_style": "semicircular"
+    },
+    {
+      "id": "roof_perimeter_deck",
+      "kind": "extrude",
+      "category": "roof",
+      "level": "L3",
+      "material": "warm_stone",
+      "profile": {
+        "kind": "rectangle",
+        "width": "$hall_w + 2 * $wall_t",
+        "depth": "$hall_d + 2 * $wall_t"
+      },
+      "z_base": "$eave_z - 0.4",
+      "height": 0.45,
+      "voids": [
+        {
+          "kind": "box",
+          "center_xy": [
+            0.0,
+            "-$gal_w * 0.25"
+          ],
+          "z_base": "$eave_z - 0.6",
+          "size": [
+            "$hall_w - 2 * $gal_w",
+            "$hall_d - 1.5 * $gal_w",
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atrium_skylight",
+      "kind": "ribbed_skylight",
+      "style": "barrel_vault",
+      "level": "L3",
+      "material": "dark_steel",
+      "glass_material": "glass",
+      "center_xy": [
+        0.0,
+        "-$gal_w * 0.25"
+      ],
+      "span_x": "$hall_w - 2 * $gal_w + 0.6",
+      "span_y": "$hall_d - 1.5 * $gal_w + 0.6",
+      "z_base": "$eave_z",
+      "rise": "$vault_rise",
+      "orientation": "y",
+      "rib_spacing": 3.2,
+      "rib_width": 0.24,
+      "rib_depth": 0.38,
+      "purlin_count": 5,
+      "glass_thickness": 0.06
+    },
+    {
+      "id": "fig_entrance",
+      "kind": "scale_figure",
+      "level": "L1",
+      "position": [
+        -1.2,
+        -9.8,
+        0.0
+      ],
+      "yaw_deg": 10.0
+    },
+    {
+      "id": "fig_reception",
+      "kind": "scale_figure",
+      "level": "L1",
+      "position": [
+        1.4,
+        -4.6,
+        0.0
+      ],
+      "yaw_deg": -25.0
+    },
+    {
+      "id": "fig_stair_mid",
+      "kind": "scale_figure",
+      "level": "L1",
+      "position": [
+        0.0,
+        9.2,
+        2.9
+      ],
+      "yaw_deg": 180.0
+    },
+    {
+      "id": "fig_gallery_west",
+      "kind": "scale_figure",
+      "level": "L2",
+      "position": [
+        "-$hall_w / 2 + $gal_w - 1.0",
+        -1.5,
+        "$l2_z"
+      ],
+      "yaw_deg": -90.0
+    },
+    {
+      "id": "fig_gallery_east",
+      "kind": "scale_figure",
+      "level": "L2",
+      "position": [
+        "$hall_w / 2 - $gal_w + 1.0",
+        2.0,
+        "$l2_z"
+      ],
+      "yaw_deg": 90.0
+    }
+  ]
+}

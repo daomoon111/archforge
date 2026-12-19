@@ -1,0 +1,16 @@
+{
+  "name": "方案 A · 古典神圣光影版",
+  "description": "悬崖光影图书馆：哥特尖券厅堂 + 光影百叶天窗 + 中央悬浮阶梯与空中连廊",
+  "units": "m",
+  "params": {},
+  "levels": [
+    {
+      "id": "L1",
+      "name": "Ground Floor",
+      "elevation": 0.0,
+      "floor_to_floor": 4.5
+    }
+  ],
+  "camera_presets": [],
+  "elements": []
+}

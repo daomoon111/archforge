@@ -1,0 +1,10 @@
+{
+  "description": "Modification A: Widen hall +4m (22m -> 26m) and deepen +2m (26m -> 28m) to verify parametric bay & rib auto-recomputation",
+  "set_meta": {
+    "name": "R.P.D. Main Hall (V2-A Expanded)"
+  },
+  "set_params": {
+    "hall_w": 26.0,
+    "hall_d": 28.0
+  }
+}
