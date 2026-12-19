@@ -75,22 +75,28 @@ pip install pytest
 ### Run the test suite
 
 ```bash
-# Core kernel, escape hatch, spatial queries, arena harness, and Phase 3 regression tests (48 tests)
-# (tests/test_phase2_outputs.py exercises the optional frozen ifcopenshell bridge)
-pytest --ignore=tests/test_phase2_outputs.py
+# Core kernel, escape hatch, spatial queries, 2D/3D outputs, arena harness, and Phase 3 tests
+# (The optional frozen IFC4 test automatically skips if ifcopenshell is not installed)
+pytest
 ```
 
-### Compile, inspect, query, and preview a Design Gene
+### Compile, query, preview, and snapshot a Design Gene
 
 ```bash
-# Inspect geometry metrics & exact boolean collisions
-archforge inspect projects/escape_hatch_demo/gene.json
+# Inspect project metrics & compiled elements
+archforge inspect --dir projects/rpd_hall
 
-# Launch an interactive 3D Three.js sandbox (orbit, 1.7m walkthrough, clay/PBR toggle, Z-up coordinate picker)
-archforge preview projects/escape_hatch_demo/gene.json --out preview.html
+# Run deterministic spatial ground-truth collision & clearance checks on an escape-hatch model
+archforge query projects/escape_hatch_demo/gene.json --collisions-only
 
-# Capture 5-view headless WebGL snapshots (requires Chrome/Edge)
-archforge snapshot projects/escape_hatch_demo/gene.json --out-dir ./snapshots --clay
+# Export an interactive single-file Three.js 3D sandbox (orbit, 1.7m walkthrough, clay/PBR, Z-up picker)
+archforge preview --dir projects/rpd_hall --export-html preview.html
+
+# Compare two schemes side-by-side in one offline 3D HTML viewer
+archforge preview --compare projects/cliff_library/scheme_a/design_gene.json projects/cliff_library/scheme_b/design_gene.json --export-html compare.html
+
+# Capture 5-view headless WebGL white-clay snapshots (Chrome/Edge primary, software fallback)
+archforge snapshot projects/escape_hatch_demo/gene.json --out ./snapshots --clay
 ```
 
 ### Reproduce the A/B Arena
@@ -99,8 +105,8 @@ archforge snapshot projects/escape_hatch_demo/gene.json --out-dir ./snapshots --
 # Generate isolated Group A & Group B prompts into ../arena_exchange (or set ARCHFORGE_EXCHANGE_DIR)
 python -m arena.prompt_gen
 
-# Evaluate a submission and emit metrics, collisions, sightlines, and 5-view clay snapshots
-python -m arena.evaluate --task T01_cliff_pavilion --group b --input path/to/gene.json
+# Evaluate a Group A (.py) or Group B (.json) submission and emit metrics, collisions, sightlines, and 5-view clay snapshots
+python -m arena.evaluate T01_cliff_pavilion b path/to/gene.json
 ```
 
 ---

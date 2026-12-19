@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-import ifcopenshell
+import pytest
 from typer.testing import CliRunner
 
 from archforge.cli import app
@@ -143,6 +143,7 @@ def test_section_2d_plan_and_vertical_section(tmp_path: Path) -> None:
 
 
 def test_optional_ifc4_export_and_readback(tmp_path: Path) -> None:
+    ifcopenshell = pytest.importorskip("ifcopenshell")
     pdir = _create_sample_project(tmp_path)
     out_ifc = tmp_path / "sample.ifc"
     res = runner.invoke(app, ["export-ifc", "--dir", str(pdir), "-o", str(out_ifc)])

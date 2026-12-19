@@ -1,20 +1,20 @@
-# archforge v0.1 — AI-Native Freeform Architectural Design Engine
+# archforge v0.3 — AI-Native Spatial Runtime Specification
 
-## 1. Core Philosophy
+## 1. Core Philosophy ("One Kernel, Multiple Lenses")
 
-`archforge` is a general-purpose, parametric, freeform 3D architectural design engine built on top of OpenCASCADE (`build123d`).
+`archforge` is an AI-native spatial runtime bridging probabilistic LLMs and deterministic OpenCASCADE (`build123d`) B-Rep geometry.
 
-- **No orthogonal grid lock-in**: Supports arbitrary polygons, closed periodic splines, multi-section twisted/tapered lofts, 3D path sweeps, boolean unions/cuts, classical arcades, ribbed barrel vaults, domes, and wave-shell skylights.
-- **Form-Driven Tectonics**: Human architectural intent is encoded as a compact **Design Gene (`design_gene.json`)** with optional parametric variables (`params`) and `$var` expressions. Modifying a dimension or swapping a roof form automatically recomputes floor slabs, bay counts, rib spacing, stairs, and floor-area metrics with zero mesh distortion.
-- **Interactive 3D Architectural Sandbox First**: Primary deliverable is a single-file offline HTML 3D sandbox with solar time/azimuth shadow controls, X/Y/Z real-time clipping planes, 1.75 m scale figures, camera presets, element tree, and live metrics.
-- **Optional Revit / IFC4 Bridge**: IFC4 export (`archforge export-ifc`) is decoupled as an optional downstream bridge.
-- **Zero Hardcoded Projects**: `src/archforge/` contains exclusively generic architectural primitives, compilers, renderers, and exporters. Concrete buildings live strictly under `projects/`.
+- **Bitter Lesson Hygiene**: Declarative JSON primitives (`primitives.py`, `primitives_v02.py`) guarantee a reliable floor and cut token overhead, while the sandboxed `custom_b123d` escape hatch (`escape_hatch.py`) lifts the ceiling for arbitrary freeform B-Rep solids without locking the schema into brittle templates.
+- **Spatial Ground-Truth Loop**: Deterministic B-Rep queries (`sightline`, `clearance`, `collisions`) and headless 5-view WebGL white-clay snapshots (`snapshot`) give LLMs exact geometric feedback instead of blind code generation.
+- **Interactive 3D Sandbox First**: Single-file offline Three.js HTML sandboxes with ACES lighting, solar shadow controls, X/Y/Z clipping planes, 1.7 m eye-level walkthrough, clay/PBR toggle, Z-up coordinate picker, `--watch` SSE hot reload, and `--compare` multi-scheme split view.
+- **Optional Frozen IFC4 Bridge**: `bridge_ifc.py` (`archforge export-ifc`) remains decoupled and frozen.
+- **Zero Hardcoded Projects**: `src/archforge/` contains exclusively generic runtime primitives, compiler/cache, queries, renderers, and exporters. Concrete buildings live under `projects/`.
 
 ## 2. Coordinate System & Units
 
-- **Global Units**: Meters (`m`) everywhere in Design Gene, `build123d` B-Rep solids, 2D section plots, 3D sandbox, and IFC4 export (`SIUNIT` metre).
+- **Global Units**: Meters (`m`) everywhere in Design Gene, `build123d` B-Rep solids, spatial queries, 2D section plots, 3D sandbox, and glTF/IFC exports.
 - **Kernel Coordinates**: Right-handed Z-up (`X` East/Right, `Y` North/Depth, `Z` Up/Elevation).
-- **3D Sandbox Coordinates**: Automatically converted to Three.js right-handed Y-up via `(x, y, z) -> (x, z, -y)`.
+- **3D Sandbox / glTF Coordinates**: Automatically mapped to right-handed Y-up via `(x, y, z) -> (x, z, -y)`.
 
 ## 3. Design Gene Specification (`schema.py`)
 
@@ -23,29 +23,38 @@ A `DesignGene` JSON document contains:
 - `name`: Project name.
 - `description`: Short architectural intent summary.
 - `units`: `"m"` (fixed).
-- `params`: Optional `dict[str, float]` of parametric variables. Any numeric field or coordinate entry in `levels` or `elements` may be a safe arithmetic string expression referencing `$param_name` (e.g. `"- $hall_width / 2"`, `"$level2_z + 0.3"`).
-- `levels`: List of `LevelSpec` (`id`, `name`, `elevation`, `floor_to_floor`).
+- `params`: Optional `dict[str, float]` of parametric variables. Numeric fields and coordinate entries in `levels` or `elements` may use safe arithmetic string expressions referencing `$param_name` (e.g. `"- $hall_width / 2"`, `"$level2_z + 0.3"`).
+- `levels`: List of `LevelSpec` (`id`, `name`, `elevation`, `floor_to_floor >= 0`).
 - `camera_presets`: Optional custom viewpoints (`name`, `position`, `target`).
-- `elements`: List of typed architectural elements (`id`, `kind`, `category`, `level`, `material`, `visible`, plus kind-specific parameters).
+- `elements`: List of typed architectural elements (`id`, `kind`, `category`, `level`, `material`, `visible`, optional universal `repeat`, plus kind-specific parameters).
+
+### Profiles & Universal Instancing (`repeat`)
+
+- **2D Profiles (`ProfileSpec`)**: `rectangle`, `rounded_rectangle` (`corner_radius`), `circle`, `polygon`, `spline`.
+- **Universal `repeat` (`RepeatSpec`)**: Any element supports declarative rigid-transform arrays (`linear`, `grid` with optional `exclude`, and `polar`), reusing element-level B-Rep hash caching.
 
 ### Supported Semantic Categories & Materials
 
-- **Categories**: `slab`, `wall`, `column`, `arcade`, `stair`, `roof`, `skylight`, `curtain_wall`, `railing`, `monument`, `mass`, `figure`.
-- **Materials**: `warm_stone`, `travertine`, `dark_wood`, `oak_wood`, `concrete`, `plaster`, `dark_steel`, `bronze`, `glass`, `marble`, `figure_accent`.
+- **Categories**: `site`, `slab`, `wall`, `column`, `arcade`, `stair`, `roof`, `skylight`, `curtain_wall`, `railing`, `monument`, `mass`, `figure`.
+- **Materials**: `warm_stone`, `travertine`, `dark_wood`, `oak_wood`, `concrete`, `plaster`, `dark_steel`, `bronze`, `glass`, `marble`, `figure_accent`, `site_contour`.
 
-## 4. Universal Architectural Primitives (`primitives.py`)
+## 4. Primitives & Escape Hatch (`primitives.py`, `primitives_v02.py`, `escape_hatch.py`)
 
-| Kind | Function | Description |
+| Kind | Module | Description |
 | :--- | :--- | :--- |
-| `extrude` | `build_extrude` | Extrudes arbitrary polygon, periodic spline, rectangle, or circle profile with optional boolean `voids` (box, cylinder, arch opening, polygon cutout). |
-| `loft` | `build_loft` | Multi-section loft with per-section elevation, profile, scale, XY offset, and twist angle (`twist_deg`), plus optional `voids`. |
-| `sweep` | `build_sweep` | Sweeps a 2D profile along a 3D polyline or smooth spline path. |
-| `floor_slicer` | `slice_floors_from_mass` | Intersects an arbitrary 3D outer mass (minus optional void masses) at each elevation to produce exact thickened 3D floor slabs and net floor areas. |
-| `ribbed_skylight` | `generate_ribbed_skylight` | Generates `barrel_vault`, `dome`, or freeform `wave_shell` structural ribs, purlins, and translucent glass panels that auto-recompute bay spacing on span changes. |
-| `arcade` | `build_arcade` | Generates a continuous colonnade & arched facade (`semicircular`, `pointed`, `flat`) with bases, shafts, capitals, and spandrel wall; auto-computes arch count from `target_bay_width`. |
-| `stair` | `build_stair` | Generates `straight`, `grand_split`, `dogleg`, or `spiral` stairs with stringers/handrails and automatic ergonomic riser/tread validation. |
-| `balustrade` | `build_balustrade` | Sweeps handrail, plinth, and evenly spaced balusters (or solid `parapet`) along any open/closed 2D path. |
-| `scale_figure` | `build_scale_figure` | Places a clean 1.75 m architectural scale human figure at `[x, y, z]`. |
+| `extrude` | `primitives.py` | Extrudes `rectangle`, `rounded_rectangle`, `circle`, `polygon`, or `spline` profiles with optional boolean `voids`. |
+| `loft` | `primitives.py` | Multi-section loft with per-section elevation, profile, scale, XY offset, and `twist_deg`, plus optional `voids`. |
+| `sweep` | `primitives.py` | Sweeps a 2D profile along a 3D polyline or smooth spline path. |
+| `floor_slicer` | `primitives.py` | Intersects an arbitrary 3D `outer_mass` (minus optional `void_masses`) at each elevation into exact thickened floor slabs. |
+| `ribbed_skylight` | `primitives.py` | Generates `barrel_vault`, `dome`, or `wave_shell` structural ribs, purlins, and glass panels using normal-offset curved bands. |
+| `arcade` | `primitives.py` | Continuous colonnade & arched facade (`semicircular`, `pointed`, `flat`) with bases, shafts, capitals, and spandrel wall. |
+| `stair` | `primitives.py` | Generates `straight`, `grand_split`, `dogleg`, or `spiral` stairs with stringers/handrails and riser/tread checks. |
+| `helical_stair` | `primitives_v02.py` | Sculptural open-well helical stair with inner/outer radii, angular sweep, continuous stringers, and handrails. |
+| `balustrade` | `primitives.py` | Sweeps handrail, plinth, and evenly spaced balusters (or solid `parapet`) along any open/closed 2D path. |
+| `light_screen` | `primitives_v02.py` | Parametric louver / fin screen along a line or curve with `uniform`, `linear`, `sine_wave`, or `center_open` blade-angle gradients. |
+| `site_base` | `primitives_v02.py` | Stepped topographic contour massing from elevation-tagged 2D polygons. |
+| `scale_figure` | `primitives.py` | Places a 1.75 m architectural scale figure at `[x, y, z]` (ignored by default in sightline/clearance checks). |
+| `custom_b123d` | `escape_hatch.py` | Sandboxed persistent subprocess escape hatch executing `def build(params, bd): ...` with per-node timeouts, `ShapeFix` recovery, and closed-solid guards. |
 
 ## 5. CLI Protocol (`cli.py`)
 
@@ -55,6 +64,17 @@ All commands return compact JSON to stdout:
 - `archforge inspect --dir <path> [--section summary|elements|metrics]`
 - `archforge apply <patch.json> --dir <path> [--dry-run]`
 - `archforge undo --dir <path>`
+- `archforge query <gene.json|project_dir> [--spec <spec.json>] [--collisions-only]`
+- `archforge snapshot <gene.json|project_dir> -o <out_dir> [--views <views.json>] [--clay]`
 - `archforge render-section --dir <path> --axis z|x|y --pos <meters> -o <out.png>`
-- `archforge preview --dir <path> [--port 8765] [--export-html <out.html>]`
-- `archforge export-ifc --dir <path> -o <out.ifc>`
+- `archforge preview --dir <path> [--port 8765] [--watch] [--export-html <out.html>]`
+- `archforge preview --compare <gene_a.json> <gene_b.json> [--export-html <out.html>]`
+- `archforge export-glb --dir <path> [--gene <gene.json>] -o <out.glb>`
+- `archforge export-ifc --dir <path> -o <out.ifc>` *(optional frozen Revit bridge)*
+
+## 6. A/B Benchmark Arena (`arena/`)
+
+- `python -m arena.prompt_gen`: emits isolated Group A (raw `build123d`) and Group B (`archforge`) prompts for all 6 tasks in `arena/tasks.json`.
+- `python -m arena.evaluate <task_id> <a|b> [submission]`: executes Group A in an external repo-isolated directory or Group B through `archforge`, computes metrics/collisions/sightlines/clearances, and captures 5-view white-clay snapshots.
+- `python -m arena.blind_judge pack|score|report`: packs anonymized 2×3 white-clay contact sheets and unblinds external judge scores into `REPORT.md`.
+- `python -m arena.build_showcase`: generates the static `showcase/` gallery and offline A/B 3D comparison sandboxes.
