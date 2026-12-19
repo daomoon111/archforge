@@ -139,7 +139,7 @@ def cmd_render_section(
         from .section_2d import render_section_png
 
         gene = load_gene(project_dir)
-        model = compile_gene(gene)
+        model = compile_gene(gene, base_dir=project_dir)
         res = render_section_png(model=model, axis=axis, pos=pos, out_path=out, title=title)
         _emit(res)
     except Exception as exc:
@@ -182,7 +182,7 @@ def cmd_preview(
                     _fail(f"Design gene file not found: {fp}")
 
             if export_html is not None:
-                models = [compile_gene(_load_gene_from_file(fp)) for fp in files]
+                models = [compile_gene(_load_gene_from_file(fp), base_dir=fp.parent) for fp in files]
                 res = export_compare_sandbox_html(models=models, out_path=export_html)
                 _emit(res)
             elif watch:
@@ -200,7 +200,7 @@ def cmd_preview(
             return
 
         gene = load_gene(project_dir)
-        model = compile_gene(gene)
+        model = compile_gene(gene, base_dir=project_dir)
         if export_html is not None:
             res = export_sandbox_html(model=model, out_path=export_html)
             _emit(res)
@@ -225,7 +225,8 @@ def cmd_export_glb(
         from .export_glb import export_glb
 
         gene = _load_gene_from_file(gene_file) if gene_file is not None else load_gene(project_dir)
-        model = compile_gene(gene)
+        base_dir = gene_file.parent if gene_file is not None else project_dir
+        model = compile_gene(gene, base_dir=base_dir)
         res = export_glb(model=model, out_path=out)
         _emit(res)
     except Exception as exc:
@@ -242,7 +243,7 @@ def cmd_export_ifc(
         from .bridge_ifc import export_ifc4
 
         gene = load_gene(project_dir)
-        model = compile_gene(gene)
+        model = compile_gene(gene, base_dir=project_dir)
         res = export_ifc4(model=model, out_path=out)
         _emit(res)
     except Exception as exc:
@@ -293,6 +294,7 @@ def cmd_snapshot(
     ),
     width: int = typer.Option(1280, "--width", help="Snapshot image width in pixels"),
     height: int = typer.Option(800, "--height", help="Snapshot image height in pixels"),
+    clay: bool = typer.Option(False, "--clay", help="Force neutral clay shading for all views"),
 ) -> None:
     """Render headless multi-view PNG snapshots + manifest.json (browser primary, software fallback)."""
     try:
@@ -313,6 +315,7 @@ def cmd_snapshot(
             views=custom_views,
             width=width,
             height=height,
+            clay_mode=True if clay else None,
         )
         _emit(res)
     except typer.Exit:

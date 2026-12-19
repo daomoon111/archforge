@@ -1868,12 +1868,10 @@ window.__archforge_render_view = function(opts) {
   controls.update();
 
   if (opts.hideUI !== false) {
-    [
-      "topbar", "left-panel", "right-panel", "reopen-left", "reopen-right",
-      "compare-capsule", "pick-capsule", "walk-bar", "toast-box"
-    ].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = "none";
+    document.querySelectorAll(
+      ".topbar, .bottombar, .panel, .panel-reopen, #topbar, #bottombar, #left-panel, #right-panel, #reopen-left, #reopen-right, #compare-capsule, #pick-capsule, #walk-bar, #toast-box"
+    ).forEach((el) => {
+      el.style.display = "none";
     });
   }
   renderer.render(scene, camera);

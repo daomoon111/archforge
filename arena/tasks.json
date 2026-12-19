@@ -1,0 +1,220 @@
+{
+  "version": "v0.3-mvp-6",
+  "coordinate_system": "Right-handed Z-up, units in meters (X=East, Y=North, Z=Up), centered near origin (0, 0, 0).",
+  "tasks": [
+    {
+      "id": "T01_cliff_pavilion",
+      "title": "Cantilevered Cliffside Overlook Pavilion",
+      "difficulty": "medium",
+      "focus": "Stepped terrain levels, cantilevered deck, unobstructed entry-to-horizon sightline",
+      "brief": "Design a dramatic cliffside overlook pavilion centered near (0,0,0) in Z-up meters.\n- Site & Levels: Stepped cliffside terrace rising from South (-Y) to North (+Y), with lower ground terrace at Z=0.0m (covering roughly X in [-10,10], Y in [-8,2]) and an upper overlook deck cantilevered toward +Y (north view) at Z=3.6m (deck extending to at least Y=+6.0m, supported by structural piers/walls below).\n- Enclosure: A sheltered pavilion volume on the upper deck with roof slab/canopy around Z=7.2m, protective railings/parapets (height ~1.05m) along drop-off edges, and a framed glass opening facing North (+Y).\n- Circulation: An exterior or interior stair connecting Z=0.0m cleanly up to Z=3.6m without colliding with slabs or walls.\n- Sightline Constraint (CRITICAL): A person standing at the south entry approach [0.0, -5.0, 1.7] must have a completely unobstructed line of sight to the north-facing focal point [0.0, 5.0, 1.7] (glass is allowed along the ray, opaque walls/columns are NOT).\n- Headroom Constraint: At [0.0, 0.0, 3.6] on the upper deck, vertical headroom up to the canopy/roof must be >= 2.6m.\n- Scale: Include at least one ~1.75m scale human figure on the deck.",
+      "spatial_spec": {
+        "max_overlap_volume_m3": 0.08,
+        "min_total_volume_m3": 15.0,
+        "sightlines": [
+          {
+            "name": "entry_to_north_view",
+            "origin": [0.0, -5.0, 1.7],
+            "target": [0.0, 5.0, 1.7],
+            "pass_through_glass": true,
+            "expect_visible": true
+          }
+        ],
+        "clearances": [
+          {
+            "name": "upper_deck_headroom",
+            "points": [[0.0, 0.0, 3.65], [0.0, 3.5, 3.65]],
+            "threshold_m": 2.6
+          }
+        ]
+      },
+      "views": [
+        {"name": "iso_sw", "eye": [-18.0, -19.0, 14.5], "target": [0.0, 0.0, 3.5], "fov": 42, "cutZ": null},
+        {"name": "iso_ne", "eye": [18.0, 19.0, 14.5], "target": [0.0, 0.0, 3.5], "fov": 42, "cutZ": null},
+        {"name": "eye_entry", "eye": [0.0, -13.0, 1.7], "target": [0.0, 1.0, 3.8], "fov": 48, "cutZ": null},
+        {"name": "eye_interior", "eye": [0.0, -2.5, 5.3], "target": [0.0, 6.0, 5.2], "fov": 54, "cutZ": null},
+        {"name": "plan_cut", "eye": [0.0, -0.05, 30.0], "target": [0.0, 0.0, 2.0], "fov": 42, "cutZ": 5.2}
+      ]
+    },
+    {
+      "id": "T02_atrium_spiral_stair",
+      "title": "Double-Height Atrium with Sculptural Helical Stair",
+      "difficulty": "hard",
+      "focus": "Slab opening alignment, helical stair geometry, strict >=2.2m headroom & zero collision",
+      "brief": "Design a double-height cultural atrium centered at (0,0,0) in Z-up meters (footprint 14m wide X in [-7,7], 14m deep Y in [-7,7]).\n- Levels: L1 ground floor slab top at Z=0.0m (thickness 0.3m below Z=0), L2 mezzanine gallery slab top at Z=4.2m (thickness 0.3m from Z=3.9 to Z=4.2), roof slab/skylight at Z=8.4m.\n- Atrium Void (CRITICAL): The L2 mezzanine slab MUST have a generous central circular or polygonal void (at least 5.6m diameter centered at (0,0)) so the central sculptural stair rises cleanly through the opening WITHOUT punching through or colliding with the L2 slab.\n- Sculptural Stair: A helical or curved open-well stair centered at (0,0) rising from Z=0.0m to Z=4.2m (outer radius ~2.2m, inner radius ~0.85m, ~270 deg turn) with treads, stringers/spine, and handrails.\n- Enclosure & Safety: Perimeter structural columns/walls with generous openings on the South (-Y) entry side, and continuous balustrade (height ~1.05m) guarding the L2 atrium void edge.\n- Clearances (CRITICAL): Every point along the stair walkline AND at [0.0, -4.5, 0.05] (L1 entry) and [0.0, 4.8, 4.25] (L2 gallery) must have >= 2.2m vertical headroom, and zero solid-to-solid collision overlap.\n- Scale: Include 1–2 human scale figures (~1.75m).",
+      "spatial_spec": {
+        "max_overlap_volume_m3": 0.08,
+        "min_total_volume_m3": 20.0,
+        "sightlines": [
+          {
+            "name": "entry_to_atrium_center",
+            "origin": [0.0, -6.5, 1.7],
+            "target": [0.0, -2.5, 2.5],
+            "pass_through_glass": true,
+            "expect_visible": true
+          }
+        ],
+        "clearances": [
+          {
+            "name": "atrium_and_gallery_headroom",
+            "points": [[0.0, -4.5, 0.05], [0.0, 4.8, 4.25], [4.8, 0.0, 4.25]],
+            "threshold_m": 2.2
+          }
+        ]
+      },
+      "views": [
+        {"name": "iso_sw", "eye": [-16.0, -17.0, 14.0], "target": [0.0, 0.0, 4.0], "fov": 42, "cutZ": null},
+        {"name": "iso_ne", "eye": [16.0, 17.0, 14.0], "target": [0.0, 0.0, 4.0], "fov": 42, "cutZ": null},
+        {"name": "eye_entry", "eye": [0.0, -12.5, 1.7], "target": [0.0, 0.0, 3.6], "fov": 50, "cutZ": null},
+        {"name": "eye_interior", "eye": [-4.5, -4.5, 1.7], "target": [0.5, 0.5, 3.5], "fov": 58, "cutZ": null},
+        {"name": "plan_cut", "eye": [0.0, -0.05, 28.0], "target": [0.0, 0.0, 2.0], "fov": 42, "cutZ": 5.5}
+      ]
+    },
+    {
+      "id": "T03_vaulted_arcade_hall",
+      "title": "Classical Arched Colonnade & Ribbed Barrel-Vault Gallery",
+      "difficulty": "medium",
+      "focus": "Parametric repetition (arcade bays + ribbed vault), axial sightline, low-token precision",
+      "brief": "Design a symmetrical classical exhibition gallery centered at (0,0,0) in Z-up meters (width 12m X in [-6,6], length 20m Y in [-10,10]).\n- Floor Plinth: Ground floor slab top at Z=0.0m (thickness 0.35m) covering the full 12m x 20m footprint.\n- Twin Arcades: Parallel arched colonnade facades running along X=-5.4m and X=+5.4m from Y=-9.0m to Y=+9.0m (5 to 6 clean arches per side, column height ~3.4m, arch rise ~1.4m, spandrel wall up to Z=5.4m, with pier bases/capitals).\n- Ribbed Vaulted Roof: A barrel-vaulted or cross-ribbed skylight/roof spanning X=-5.6m to X=+5.6m along Y=-9.5m to Y=+9.5m, springing at Z=5.4m with ~2.6m rise, articulated structural ribs and purlins.\n- Axial Procession (CRITICAL): The central nave axis along X=0.0m from Y=-9.0m to Y=+9.0m at Z=1.7m MUST be completely unobstructed (no columns or solid walls blocking the central vista).\n- Headroom: Along the central nave [0,0,0.05], vertical clearance must be >= 5.0m.\n- Scale: Place a 1.75m scale figure inside the nave.",
+      "spatial_spec": {
+        "max_overlap_volume_m3": 0.10,
+        "min_total_volume_m3": 25.0,
+        "sightlines": [
+          {
+            "name": "central_nave_axis",
+            "origin": [0.0, -9.0, 1.7],
+            "target": [0.0, 9.0, 1.7],
+            "pass_through_glass": true,
+            "expect_visible": true
+          }
+        ],
+        "clearances": [
+          {
+            "name": "nave_vault_clearance",
+            "points": [[0.0, -4.0, 0.05], [0.0, 0.0, 0.05], [0.0, 4.0, 0.05]],
+            "threshold_m": 5.0
+          }
+        ]
+      },
+      "views": [
+        {"name": "iso_sw", "eye": [-18.0, -21.0, 14.0], "target": [0.0, 0.0, 3.8], "fov": 42, "cutZ": null},
+        {"name": "iso_ne", "eye": [18.0, 21.0, 14.0], "target": [0.0, 0.0, 3.8], "fov": 42, "cutZ": null},
+        {"name": "eye_entry", "eye": [0.0, -15.5, 1.7], "target": [0.0, 2.0, 3.5], "fov": 48, "cutZ": null},
+        {"name": "eye_interior", "eye": [0.0, -7.5, 1.7], "target": [0.0, 6.0, 3.6], "fov": 56, "cutZ": null},
+        {"name": "plan_cut", "eye": [0.0, -0.05, 34.0], "target": [0.0, 0.0, 2.0], "fov": 42, "cutZ": 2.4}
+      ]
+    },
+    {
+      "id": "T04_louvered_skybridge",
+      "title": "Curved Light-Screen Promenade & Elevated Skybridge",
+      "difficulty": "hard",
+      "focus": "Non-orthogonal curved louver facade, elevated skybridge joining twin volumes cleanly",
+      "brief": "Design two architectural gallery wings linked by an elevated skybridge and framed by a curved timber/metal louver light-screen, centered near (0,0,0) in Z-up meters.\n- Twin Wings: West wing centered at X=-7.5m, Y=0.0m (6m x 10m, 2 levels: Z=0.0m and Z=4.2m, roof at Z=8.2m); East wing centered at X=+7.5m, Y=0.0m (6m x 10m, 2 levels: Z=0.0m and Z=4.2m, roof at Z=8.2m). Ground plaza slab at Z=0.0m spanning between them.\n- Elevated Skybridge: Spans cleanly from the West wing inner face (X=-4.5m, Y=0.0m, Z=4.2m) to the East wing inner face (X=+4.5m, Y=0.0m, Z=4.2m), width ~2.6m, with an arched soffit underside and protective railings (~1.1m tall). The bridge deck MUST connect flush without penetrating solid interior walls.\n- Curved Louver Light-Screen: Along the South plaza edge (curving around Y=-5.0m to Y=-3.5m from X=-7.0m to X=+7.0m, height ~4.0m), create a rhythmic vertical/angled louver screen with gradient blade twist or spacing to cast dramatic light stripes.\n- Clearances (CRITICAL): Under the skybridge at [0.0, 0.0, 0.05] headroom must be >= 3.0m; on the bridge deck at [0.0, 0.0, 4.25] headroom must be >= 2.6m (open sky or high canopy).\n- Sightline: Under-bridge courtyard vista from [0.0, -6.5, 1.7] to [0.0, 6.5, 1.7] must be unobstructed.\n- Scale: Include 1–2 human scale figures (one on plaza, one on bridge).",
+      "spatial_spec": {
+        "max_overlap_volume_m3": 0.12,
+        "min_total_volume_m3": 30.0,
+        "sightlines": [
+          {
+            "name": "courtyard_under_bridge_vista",
+            "origin": [0.0, -3.0, 1.7],
+            "target": [0.0, 6.0, 1.7],
+            "pass_through_glass": true,
+            "expect_visible": true
+          }
+        ],
+        "clearances": [
+          {
+            "name": "under_bridge_clearance",
+            "points": [[0.0, 0.0, 0.05]],
+            "threshold_m": 3.0
+          },
+          {
+            "name": "on_bridge_clearance",
+            "points": [[0.0, 0.0, 4.25]],
+            "threshold_m": 2.6
+          }
+        ]
+      },
+      "views": [
+        {"name": "iso_sw", "eye": [-20.0, -21.0, 15.0], "target": [0.0, 0.0, 4.0], "fov": 42, "cutZ": null},
+        {"name": "iso_ne", "eye": [20.0, 21.0, 15.0], "target": [0.0, 0.0, 4.0], "fov": 42, "cutZ": null},
+        {"name": "eye_entry", "eye": [0.0, -16.0, 1.7], "target": [0.0, 0.0, 4.2], "fov": 48, "cutZ": null},
+        {"name": "eye_interior", "eye": [-3.5, 0.0, 5.9], "target": [4.5, 0.0, 5.6], "fov": 56, "cutZ": null},
+        {"name": "plan_cut", "eye": [0.0, -0.05, 34.0], "target": [0.0, 0.0, 2.0], "fov": 42, "cutZ": 5.6}
+      ]
+    },
+    {
+      "id": "T05_twisted_atrium_tower",
+      "title": "Twisted Sculptural Tower with Full-Height Void & Sliced Floor Plates",
+      "difficulty": "hard",
+      "focus": "Multi-section twisted loft massing, boolean atrium subtraction, multi-level floor plate slicing",
+      "brief": "Design a sculptural 4-story twisted cultural tower centered at (0,0,0) in Z-up meters.\n- Outer Form: A tapered, smoothly twisted lofted architectural mass rising from Z=0.0m to Z=16.0m. Base footprint ~12m x 12m (rounded polygon or chamfered square), twisting progressively by ~45 degrees from bottom to top and tapering slightly (~0.82x scale at Z=16m).\n- Sliced Floor Plates: Clean horizontal floor slabs at Z=0.0m, Z=4.0m, Z=8.0m, Z=12.0m (thickness ~0.35m) whose outer contours exactly match the twisted loft envelope at each elevation, plus a roof crown at Z=16.0m.\n- Central Cylindrical Atrium Void (CRITICAL): A full-height circular atrium opening (radius ~2.2m centered at (0,0)) cleanly carved through all floor slabs from Z=0.0m to Z=16.0m, topped by a skylight or open oculus.\n- Perimeter Structural Fins / Facade: Expressive vertical or twisting perimeter mullions/ribs hugging the outer silhouette, leaving the ground floor entry on South (-Y) open.\n- Clearances (CRITICAL): Inside the central atrium at [0.0, 0.0, 0.4], vertical clearance upward must be >= 14.0m (open shaft to skylight/sky); on L1 perimeter ring at [4.2, 0.0, 0.4], headroom must be >= 3.2m.\n- Scale: Place a 1.75m human figure at the ground floor entry.",
+      "spatial_spec": {
+        "max_overlap_volume_m3": 0.15,
+        "min_total_volume_m3": 40.0,
+        "sightlines": [
+          {
+            "name": "ground_entry_to_atrium",
+            "origin": [0.0, -7.5, 1.7],
+            "target": [0.0, 0.0, 3.0],
+            "pass_through_glass": true,
+            "expect_visible": true
+          }
+        ],
+        "clearances": [
+          {
+            "name": "atrium_vertical_shaft",
+            "points": [[0.0, 0.0, 0.4]],
+            "threshold_m": 14.0
+          },
+          {
+            "name": "l1_floor_headroom",
+            "points": [[4.2, 0.0, 0.4], [-4.2, 0.0, 0.4]],
+            "threshold_m": 3.2
+          }
+        ]
+      },
+      "views": [
+        {"name": "iso_sw", "eye": [-22.0, -24.0, 19.0], "target": [0.0, 0.0, 7.8], "fov": 42, "cutZ": null},
+        {"name": "iso_ne", "eye": [22.0, 24.0, 19.0], "target": [0.0, 0.0, 7.8], "fov": 42, "cutZ": null},
+        {"name": "eye_entry", "eye": [0.0, -16.0, 1.7], "target": [0.0, 0.0, 7.0], "fov": 50, "cutZ": null},
+        {"name": "eye_interior", "eye": [0.0, -3.5, 1.7], "target": [0.0, 0.0, 11.0], "fov": 65, "cutZ": null},
+        {"name": "plan_cut", "eye": [0.0, -0.05, 34.0], "target": [0.0, 0.0, 4.0], "fov": 42, "cutZ": 6.0}
+      ]
+    },
+    {
+      "id": "T06_hypar_acoustic_shell",
+      "title": "Double-Curved Hyperbolic Paraboloid Acoustic Music Pavilion",
+      "difficulty": "extreme",
+      "focus": "Freeform mathematical B-Rep shell (escape hatch stress test vs raw build123d ceiling)",
+      "brief": "Design an iconic open-air acoustic music pavilion crowned by a true double-curved hyperbolic paraboloid (saddle / hypar) concrete/timber shell centered at (0,0,0) in Z-up meters.\n- Raised Stage Platform: Circular or elliptical stepped stone plinth at Z=0.0m (radius ~7.5m, thickness 0.4m) with a slightly raised performance stage deck at Z=0.45m toward the North (+Y, Y in [1.0, 5.5]).\n- Hyperbolic Paraboloid Shell (CRITICAL): A genuine smooth double-curved saddle shell (z = z0 + a*(x^2 - y^2) or twisted lofted saddle surface with real solid thickness ~0.22m), spanning roughly 14m x 14m, sweeping low to two diagonal ground-anchoring buttress piers (near (-6.5, -6.5) and (+6.5, +6.5) or E/W corners) and soaring high (~6.5m–7.5m) over the South audience entry and North stage.\n- Acoustic Baffles / Seating Arc: Curved stepped seating benches in the South semicircle (-Y) facing the North stage, plus sculptural suspended or radially arrayed acoustic rib fins under the saddle shell.\n- Clearances & Sightlines (CRITICAL): Audience eye [0.0, -4.5, 1.7] must have an unobstructed sightline to the stage performer [0.0, 3.0, 1.7]. Vertical headroom above stage center [0.0, 3.0, 0.5] and audience center [0.0, -2.0, 0.05] must be >= 3.5m.\n- Scale: Include 1–2 human scale figures (performer on stage + listener).",
+      "spatial_spec": {
+        "max_overlap_volume_m3": 0.10,
+        "min_total_volume_m3": 12.0,
+        "sightlines": [
+          {
+            "name": "audience_to_stage",
+            "origin": [0.0, -4.5, 1.7],
+            "target": [0.0, 3.0, 1.7],
+            "pass_through_glass": true,
+            "expect_visible": true
+          }
+        ],
+        "clearances": [
+          {
+            "name": "stage_and_audience_headroom",
+            "points": [[0.0, 3.0, 0.55], [0.0, -2.0, 0.05]],
+            "threshold_m": 3.5
+          }
+        ]
+      },
+      "views": [
+        {"name": "iso_sw", "eye": [-17.5, -18.5, 12.5], "target": [0.0, 0.0, 3.2], "fov": 42, "cutZ": null},
+        {"name": "iso_ne", "eye": [17.5, 18.5, 12.5], "target": [0.0, 0.0, 3.2], "fov": 42, "cutZ": null},
+        {"name": "eye_entry", "eye": [0.0, -13.5, 1.7], "target": [0.0, 1.0, 3.0], "fov": 48, "cutZ": null},
+        {"name": "eye_interior", "eye": [0.0, -4.8, 1.7], "target": [0.0, 3.0, 2.4], "fov": 56, "cutZ": null},
+        {"name": "plan_cut", "eye": [0.0, -0.05, 30.0], "target": [0.0, 0.0, 1.5], "fov": 42, "cutZ": 4.2}
+      ]
+    }
+  ]
+}

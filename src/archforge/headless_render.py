@@ -13,6 +13,7 @@ import functools
 import http.server
 import json
 import math
+import os
 import shutil
 import socketserver
 import subprocess
@@ -111,17 +112,37 @@ def compute_default_views(model: CompiledModel) -> list[dict[str, Any]]:
 
 
 def _find_browser_binary() -> str | None:
+    env_bin = os.environ.get("ARCHFORGE_BROWSER")
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
     for name in (
         "chromium",
         "chromium-browser",
         "google-chrome",
         "google-chrome-stable",
+        "chrome",
         "msedge",
         "microsoft-edge",
     ):
         found = shutil.which(name)
         if found:
             return found
+    # Standard Windows / macOS install locations not typically on PATH
+    local_app = os.environ.get("LOCALAPPDATA", "")
+    candidates = [
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ]
+    if local_app:
+        candidates.insert(2, str(Path(local_app) / "Google" / "Chrome" / "Application" / "chrome.exe"))
+        candidates.insert(5, str(Path(local_app) / "Microsoft" / "Edge" / "Application" / "msedge.exe"))
+    for path_str in candidates:
+        if Path(path_str).is_file():
+            return path_str
     return None
 
 
@@ -229,7 +250,7 @@ def _render_with_system_chromium(
                 f"--screenshot={out_png}",
                 url,
             ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=25, check=False)
             if proc.returncode != 0 or not _is_valid_rendered_png(out_png):
                 return None
             out_files.append(out_png)
@@ -438,6 +459,7 @@ def render_snapshots(
     width: int = 1280,
     height: int = 800,
     force_backend: str | None = None,
+    clay_mode: bool | None = None,
 ) -> dict[str, Any]:
     """Render multi-view PNG snapshots + manifest.json for a CompiledModel.
 
@@ -449,6 +471,7 @@ def render_snapshots(
         width: Output image width in pixels.
         height: Output image height in pixels.
         force_backend: Optional override ("browser" or "software_fallback") for testing.
+        clay_mode: Optional global override for clayMode on all views (e.g. True for fair A/B judging).
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -464,7 +487,7 @@ def render_snapshots(
                 "target": [float(x) for x in v["target"]],
                 "fov": float(v.get("fov", 45.0)),
                 "cutZ": None if v.get("cutZ") is None else float(v["cutZ"]),
-                "clayMode": bool(v.get("clayMode", False)),
+                "clayMode": bool(clay_mode) if clay_mode is not None else bool(v.get("clayMode", False)),
             }
         )
 
