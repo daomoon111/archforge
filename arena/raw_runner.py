@@ -326,6 +326,28 @@ def run_raw_solution(
             )
         )
 
+    if elements:
+        min_x = min(c.bbox["min"][0] for c in elements)
+        min_y = min(c.bbox["min"][1] for c in elements)
+        min_z = min(c.bbox["min"][2] for c in elements)
+        max_x = max(c.bbox["max"][0] for c in elements)
+        max_y = max(c.bbox["max"][1] for c in elements)
+        max_z = max(c.bbox["max"][2] for c in elements)
+    else:
+        min_x = min_y = min_z = max_x = max_y = max_z = 0.0
+
+    arch_els = [c for c in elements if c.category != "site" and not c.exclude_from_metrics]
+    if arch_els:
+        arch_clear_h = round(
+            max(c.bbox["max"][2] for c in arch_els) - min(c.bbox["min"][2] for c in arch_els),
+            2,
+        )
+    else:
+        arch_clear_h = round(max_z - min_z, 2)
+
+    floor_area = round(sum(c.area_xy for c in arch_els if c.category == "slab"), 2)
+    footprint_area = round((max_x - min_x) * (max_y - min_y), 2)
+
     gene = DesignGene(
         name=f"Candidate ({task_id})",
         description="Isolated raw build123d candidate",
@@ -337,7 +359,24 @@ def run_raw_solution(
         elements=elements,
         metrics={
             "element_count": len(elements),
+            "gross_floor_area_m2": floor_area,
+            "floor_areas_by_level_m2": {"L1": floor_area} if floor_area > 0 else {},
+            "footprint_bbox_m2": footprint_area,
             "total_solid_volume_m3": round(total_vol, 3),
+            "clear_height_m": arch_clear_h,
+            "cache_hits": 0,
+            "cache_misses": len(elements),
+            "bbox": {
+                "min": [round(min_x, 3), round(min_y, 3), round(min_z, 3)],
+                "max": [round(max_x, 3), round(max_y, 3), round(max_z, 3)],
+                "size": [
+                    round(max_x - min_x, 3),
+                    round(max_y - min_y, 3),
+                    round(max_z - min_z, 3),
+                ],
+            },
+            "warnings": [],
+            "errors": [],
         },
         errors=[],
     )
