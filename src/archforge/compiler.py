@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from build123d import Shape
+from build123d import Axis, Shape
 
 from .primitives import (
     build_arcade,
@@ -34,9 +34,15 @@ from .primitives_v02 import (
     build_skybridge,
     build_terraced_mass,
 )
-from .escape_hatch import EscapeHatchError, execute_custom_b123d, resolve_custom_code
+from .escape_hatch import (
+    EscapeHatchError,
+    PersistentEscapeHatchSession,
+    execute_custom_b123d,
+    resolve_custom_code,
+)
 from .schema import (
     CustomB123dElement,
+    RepeatSpec,
     ArcadeElement,
     CantileverStairElement,
     HelicalStairElement,
@@ -375,7 +381,73 @@ def _run_geometry_guards(gene: DesignGene, compiled: list[CompiledElement]) -> N
     _check_columns_vs_openings(gene, compiled)
 
 
-def _compile_element(el: Any, compiled: list[CompiledElement], warnings: list[str], base_dir: Path | None = None) -> None:
+def _expand_repeat(items: list[CompiledElement], repeat: RepeatSpec | None) -> list[CompiledElement]:
+    """Expand compiled base element(s) according to a declarative RepeatSpec using rigid B-Rep transforms."""
+    if repeat is None or not items:
+        return items
+
+    transforms: list[tuple[tuple[float, float, float], float, tuple[float, float]]] = []
+    # Each entry: (translate_xyz, rot_deg, rot_center_xy)
+    if repeat.kind == "linear":
+        sx, sy, sz = repeat.step
+        for i in range(repeat.count):
+            transforms.append(((sx * i, sy * i, sz * i), 0.0, (0.0, 0.0)))
+    elif repeat.kind == "grid":
+        for x in repeat.xs:
+            for y in repeat.ys:
+                if any(math.hypot(x - ex, y - ey) <= 0.05 for ex, ey in repeat.exclude):
+                    continue
+                for z in repeat.zs:
+                    transforms.append(((float(x), float(y), float(z)), 0.0, (0.0, 0.0)))
+    elif repeat.kind == "polar":
+        step_ang = float(repeat.step_angle_deg if repeat.step_angle_deg is not None else 360.0 / repeat.count)
+        cx, cy = float(repeat.center_xy[0]), float(repeat.center_xy[1])
+        for i in range(repeat.count):
+            ang = float(repeat.start_angle_deg) + step_ang * i
+            dz = float(repeat.z_step) * i
+            transforms.append(((0.0, 0.0, dz), ang, (cx, cy)))
+
+    if not transforms:
+        return []
+
+    expanded: list[CompiledElement] = []
+    multi = len(transforms) > 1
+    for idx, ((dx, dy, dz), rot_deg, (cx, cy)) in enumerate(transforms):
+        for item in items:
+            shp = item.shape
+            if abs(rot_deg) > 1e-9:
+                shp = shp.rotate(Axis((cx, cy, 0.0), (0.0, 0.0, 1.0)), rot_deg)
+            if abs(dx) > 1e-9 or abs(dy) > 1e-9 or abs(dz) > 1e-9:
+                shp = shp.translate((dx, dy, dz))
+            new_id = f"{item.id}_r{idx:02d}" if multi else item.id
+            expanded.append(
+                CompiledElement(
+                    id=new_id,
+                    source_id=item.source_id,
+                    kind=item.kind,
+                    category=item.category,
+                    level=item.level,
+                    material=item.material,
+                    visible=item.visible,
+                    shape=shp,
+                    volume=item.volume,
+                    bbox=_bbox_dict(shp),
+                    area_xy=item.area_xy,
+                    meta=dict(item.meta),
+                    cache_key=item.cache_key,
+                    exclude_from_metrics=item.exclude_from_metrics,
+                )
+            )
+    return expanded
+
+
+def _compile_element(
+    el: Any,
+    compiled: list[CompiledElement],
+    warnings: list[str],
+    base_dir: Path | None = None,
+    escape_session: PersistentEscapeHatchSession | None = None,
+) -> None:
     if isinstance(el, ExtrudeElement):
         shape = build_extrude(el)
         vol = _validate_solid(el.id, shape)
@@ -782,6 +854,7 @@ def _compile_element(el: Any, compiled: list[CompiledElement], warnings: list[st
             code=code_txt,
             params=el.params,
             timeout_sec=el.timeout_sec,
+            session=escape_session,
         )
         vol = _validate_solid(el.id, shape)
         area_xy = _estimate_horizontal_area(shape) if el.category == "slab" else 0.0
@@ -818,42 +891,44 @@ def compile_gene(
     cache_hits = 0
     cache_misses = 0
 
-    for el in gene.elements:
-        ckey = _element_cache_key(el, gene, base_dir=base_dir)
-        cached = _cache_get(ckey) if use_cache else None
-        if cached is not None:
-            cached_items, cached_warns = cached
-            compiled.extend(cached_items)
-            warnings.extend(cached_warns)
-            cache_hits += 1
-            continue
+    with PersistentEscapeHatchSession() as escape_session:
+        for el in gene.elements:
+            ckey = _element_cache_key(el, gene, base_dir=base_dir)
+            cached = _cache_get(ckey) if use_cache else None
+            if cached is not None:
+                cached_items, cached_warns = cached
+                compiled.extend(cached_items)
+                warnings.extend(cached_warns)
+                cache_hits += 1
+                continue
 
-        el_items: list[CompiledElement] = []
-        el_warns: list[str] = []
-        try:
-            _compile_element(el, el_items, el_warns, base_dir=base_dir)
-        except EscapeHatchError as err:
-            # Fault-tolerant isolation: record structured error without crashing whole compilation
-            errors.append(err.to_dict(el.id))
-            warnings.append(f"[{el.id}] {err.error_type}: {err.message}")
+            el_items: list[CompiledElement] = []
+            el_warns: list[str] = []
+            try:
+                _compile_element(el, el_items, el_warns, base_dir=base_dir, escape_session=escape_session)
+                el_items = _expand_repeat(el_items, getattr(el, "repeat", None))
+            except EscapeHatchError as err:
+                # Fault-tolerant isolation: record structured error without crashing whole compilation
+                errors.append(err.to_dict(el.id))
+                warnings.append(f"[{el.id}] {err.error_type}: {err.message}")
+                cache_misses += 1
+                continue
+            except GeometryGuardError:
+                raise
+            except Exception as exc:
+                raise GeometryGuardError(
+                    f"Element '{el.id}' failed B-Rep/boolean compilation: {exc}"
+                ) from exc
+
+            for item in el_items:
+                item.cache_key = ckey
+                if getattr(el, "exclude_from_metrics", False):
+                    item.exclude_from_metrics = True
+            if use_cache:
+                _cache_put(ckey, el_items, el_warns)
+            compiled.extend(el_items)
+            warnings.extend(el_warns)
             cache_misses += 1
-            continue
-        except GeometryGuardError:
-            raise
-        except Exception as exc:
-            raise GeometryGuardError(
-                f"Element '{el.id}' failed B-Rep/boolean compilation: {exc}"
-            ) from exc
-
-        for item in el_items:
-            item.cache_key = ckey
-            if getattr(el, "exclude_from_metrics", False):
-                item.exclude_from_metrics = True
-        if use_cache:
-            _cache_put(ckey, el_items, el_warns)
-        compiled.extend(el_items)
-        warnings.extend(el_warns)
-        cache_misses += 1
 
     # Run restrained 3-rule baseline geometry guards
     _run_geometry_guards(gene, compiled)

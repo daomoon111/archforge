@@ -103,10 +103,12 @@ class SpatialScene:
         t_min: float = 1e-4,
         t_max: float = 1e5,
         ignore_ids: set[str] | None = None,
+        ignore_categories: set[str] | None = None,
         pass_through_glass: bool = True,
     ) -> tuple[float, np.ndarray, str] | None:
         """Vectorized Möller–Trumbore ray-triangle intersection across the Z-up scene."""
         ignore = ignore_ids or set()
+        ignore_cats = ignore_categories or set()
         d_norm = float(np.linalg.norm(direction))
         if d_norm < 1e-12:
             return None
@@ -120,6 +122,8 @@ class SpatialScene:
 
         for m in self._meshes:
             if m.id in ignore or m.source_id in ignore:
+                continue
+            if m.category in ignore_cats:
                 continue
             if pass_through_glass and m.material == "glass":
                 continue
@@ -168,6 +172,7 @@ class SpatialScene:
         target_id: str | None = None,
         ignore_ids: list[str] | None = None,
         pass_through_glass: bool = True,
+        ignore_figures: bool = True,
     ) -> dict[str, Any]:
         """Check whether a line of sight from `origin` to `target` (or `target_id`) is unobstructed."""
         orig = np.array([float(origin[0]), float(origin[1]), float(origin[2])], dtype=np.float64)
@@ -211,6 +216,7 @@ class SpatialScene:
             t_min=1e-3,
             t_max=max(1e-3, dist - 1e-3),
             ignore_ids=ignore,
+            ignore_categories={"figure"} if ignore_figures else None,
             pass_through_glass=pass_through_glass,
         )
         if hit is None:
@@ -374,6 +380,7 @@ class SpatialScene:
         threshold_m: float = 2.2,
         sample_count: int = 12,
         ignore_ids: list[str] | None = None,
+        ignore_figures: bool = True,
     ) -> dict[str, Any]:
         """Cast +Z upward rays to measure vertical headroom clearance."""
         ignore = set(ignore_ids or [])
@@ -402,6 +409,7 @@ class SpatialScene:
                 t_min=0.15,
                 t_max=100.0,
                 ignore_ids=ignore,
+                ignore_categories={"figure"} if ignore_figures else None,
                 pass_through_glass=False,
             )
             if hit is None:
@@ -555,6 +563,7 @@ def run_spatial_queries(
                 target_id=item.get("target_id"),
                 ignore_ids=item.get("ignore_ids"),
                 pass_through_glass=bool(item.get("pass_through_glass", True)),
+                ignore_figures=bool(item.get("ignore_figures", True)),
             )
             for item in sl_list
         ]
@@ -571,9 +580,19 @@ def run_spatial_queries(
                 threshold_m=float(item.get("threshold_m", 2.2)),
                 sample_count=int(item.get("sample_count", 12)),
                 ignore_ids=item.get("ignore_ids"),
+                ignore_figures=bool(item.get("ignore_figures", True)),
             )
             for item in cl_list
         ]
+
+    if spec.get("stair_clearances", False):
+        stair_checks: list[dict[str, Any]] = []
+        seen_stairs: set[str] = set()
+        for el in model.elements:
+            if el.category == "stair" and el.source_id not in seen_stairs:
+                seen_stairs.add(el.source_id)
+                stair_checks.append(scene.clearance(stair_id=el.source_id))
+        out["stair_clearances"] = stair_checks
 
     if spec.get("collisions", False):
         cfg = spec["collisions"] if isinstance(spec["collisions"], dict) else {}

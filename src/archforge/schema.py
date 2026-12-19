@@ -8,7 +8,17 @@ import operator
 import re
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
+
+
+def _coerce_point_2d(v: Any) -> Any:
+    """Accept 2D [x, y] or 3D [x, y, z] coordinates for 2D XY point fields."""
+    if isinstance(v, (list, tuple)) and len(v) == 3:
+        return (float(v[0]), float(v[1]))
+    return v
+
+
+Point2D = Annotated[tuple[float, float], BeforeValidator(_coerce_point_2d)]
 
 # ---------------------------------------------------------------------------
 # Safe parametric expression resolution ($param)
@@ -130,12 +140,13 @@ MaterialType = Literal[
 class ProfileSpec(BaseModel):
     """2D closed profile in XY plane (meters)."""
 
-    kind: Literal["polygon", "spline", "rectangle", "circle"]
-    points: list[tuple[float, float]] | None = None
+    kind: Literal["polygon", "spline", "rectangle", "rounded_rectangle", "circle"]
+    points: list[Point2D] | None = None
     width: float | None = Field(default=None, gt=0)
     depth: float | None = Field(default=None, gt=0)
     radius: float | None = Field(default=None, gt=0)
-    center: tuple[float, float] = (0.0, 0.0)
+    corner_radius: float | None = Field(default=None, gt=0)
+    center: Point2D = (0.0, 0.0)
     rotation_deg: float = 0.0
 
     @model_validator(mode="after")
@@ -146,6 +157,13 @@ class ProfileSpec(BaseModel):
         elif self.kind == "rectangle":
             if self.width is None or self.depth is None:
                 raise ValueError("Profile 'rectangle' requires 'width' and 'depth'")
+        elif self.kind == "rounded_rectangle":
+            if self.width is None or self.depth is None:
+                raise ValueError("Profile 'rounded_rectangle' requires 'width' and 'depth'")
+            cr = self.corner_radius if self.corner_radius is not None else self.radius
+            if cr is None:
+                cr = min(self.width, self.depth) * 0.15
+            self.corner_radius = cr
         elif self.kind == "circle":
             if self.radius is None:
                 raise ValueError("Profile 'circle' requires 'radius'")
@@ -160,7 +178,7 @@ class VoidSpec(BaseModel):
     center: tuple[float, float, float] | None = None
     size: tuple[float, float, float] | None = None
     # cylinder / extrude / arch_opening
-    center_xy: tuple[float, float] = (0.0, 0.0)
+    center_xy: Point2D = (0.0, 0.0)
     z_base: float = 0.0
     height: float | None = Field(default=None, gt=0)
     radius: float | None = Field(default=None, gt=0)
@@ -180,8 +198,39 @@ class LoftSectionSpec(BaseModel):
     z: float
     profile: ProfileSpec
     scale: float = Field(default=1.0, gt=0)
-    offset_xy: tuple[float, float] = (0.0, 0.0)
+    offset_xy: Point2D = (0.0, 0.0)
     twist_deg: float = 0.0
+
+
+class RepeatSpec(BaseModel):
+    """Lightweight declarative array repetition for any architectural element."""
+
+    kind: Literal["linear", "grid", "polar"]
+    # linear
+    count: int = Field(default=1, ge=1, le=200)
+    step: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    # grid (translation offsets relative to the base element)
+    xs: list[float] = Field(default_factory=list)
+    ys: list[float] = Field(default_factory=list)
+    zs: list[float] = Field(default_factory=lambda: [0.0])
+    exclude: list[Point2D] = Field(default_factory=list)
+    # polar (Z-axis rotation around center_xy)
+    center_xy: Point2D = (0.0, 0.0)
+    start_angle_deg: float = 0.0
+    step_angle_deg: float | None = None
+    z_step: float = 0.0
+
+    @model_validator(mode="after")
+    def _validate_repeat(self) -> "RepeatSpec":
+        if self.kind == "grid":
+            if not self.xs or not self.ys or not self.zs:
+                raise ValueError("RepeatSpec 'grid' requires non-empty 'xs', 'ys', and 'zs'")
+            if len(self.xs) * len(self.ys) * len(self.zs) > 400:
+                raise ValueError("RepeatSpec 'grid' exceeds max 400 instances")
+        elif self.kind == "polar":
+            if self.step_angle_deg is None:
+                self.step_angle_deg = 360.0 / float(self.count)
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +246,7 @@ class BaseElement(BaseModel):
     visible: bool = True
     exclude_from_metrics: bool = False
     tags: list[str] = Field(default_factory=list)
+    repeat: RepeatSpec | None = None
 
 
 class ExtrudeElement(BaseElement):
@@ -232,6 +282,27 @@ class FloorSlicerElement(BaseElement):
     level_ids: list[str] | None = None
     slab_thickness: float = Field(default=0.30, gt=0)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _default_inline_mass_ids(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        d = dict(data)
+        parent_id = str(d.get("id") or "floor_slicer")
+        outer = d.get("outer_mass")
+        if isinstance(outer, dict) and not outer.get("id"):
+            d["outer_mass"] = {**outer, "id": f"{parent_id}_outer_mass"}
+        voids = d.get("void_masses")
+        if isinstance(voids, list):
+            fixed_voids = []
+            for idx, vm in enumerate(voids):
+                if isinstance(vm, dict) and not vm.get("id"):
+                    fixed_voids.append({**vm, "id": f"{parent_id}_void_{idx}"})
+                else:
+                    fixed_voids.append(vm)
+            d["void_masses"] = fixed_voids
+        return d
+
 
 class RibbedSkylightElement(BaseElement):
     """Parametric ribbed skylight: barrel_vault, dome, or freeform wave_shell."""
@@ -241,7 +312,7 @@ class RibbedSkylightElement(BaseElement):
     material: MaterialType = "dark_steel"
     glass_material: MaterialType = "glass"
     style: Literal["barrel_vault", "dome", "wave_shell"] = "barrel_vault"
-    center_xy: tuple[float, float] = (0.0, 0.0)
+    center_xy: Point2D = (0.0, 0.0)
     span_x: float = Field(..., gt=0)
     span_y: float = Field(..., gt=0)
     z_base: float = 0.0
@@ -262,8 +333,8 @@ class ArcadeElement(BaseElement):
 
     kind: Literal["arcade"] = "arcade"
     category: CategoryType = "arcade"
-    start: tuple[float, float]
-    end: tuple[float, float]
+    start: Point2D
+    end: Point2D
     z_base: float = 0.0
     arch_count: int | None = Field(default=None, ge=1)
     target_bay_width: float = Field(default=3.4, gt=0.6)
@@ -307,7 +378,7 @@ class BalustradeElement(BaseElement):
     kind: Literal["balustrade"] = "balustrade"
     category: CategoryType = "railing"
     material: MaterialType = "dark_wood"
-    points: list[tuple[float, float]] = Field(..., min_length=2)
+    points: list[Point2D] = Field(..., min_length=2)
     z_base: float = 0.0
     height: float = Field(default=1.05, gt=0.3)
     style: Literal["classical", "modern", "parapet"] = "classical"
@@ -334,8 +405,8 @@ class PointedArcadeElement(BaseElement):
 
     kind: Literal["pointed_arcade"] = "pointed_arcade"
     category: CategoryType = "arcade"
-    start: tuple[float, float]
-    end: tuple[float, float]
+    start: Point2D
+    end: Point2D
     z_base: float = 0.0
     bay_count: int | None = Field(default=None, ge=1)
     target_bay_width: float = Field(default=3.6, gt=0.8)
@@ -354,7 +425,7 @@ class RibbedVaultElement(BaseElement):
 
     kind: Literal["ribbed_vault"] = "ribbed_vault"
     category: CategoryType = "roof"
-    center_xy: tuple[float, float] = (0.0, 0.0)
+    center_xy: Point2D = (0.0, 0.0)
     span_x: float = Field(..., gt=1.0)
     span_y: float = Field(..., gt=1.0)
     z_base: float = 0.0
@@ -375,7 +446,7 @@ class HelicalStairElement(BaseElement):
 
     kind: Literal["helical_stair"] = "helical_stair"
     category: CategoryType = "stair"
-    center_xy: tuple[float, float] = (0.0, 0.0)
+    center_xy: Point2D = (0.0, 0.0)
     z_base: float = 0.0
     total_rise: float = Field(..., gt=0.5)
     inner_radius: float = Field(default=0.9, ge=0.15)
@@ -425,12 +496,12 @@ class LightScreenElement(BaseElement):
     mount: Literal["linear", "curved", "canopy"] = "linear"
     pattern: Literal["vertical_louvers", "angled_louvers", "diamond_lattice", "gradient_perforated"] = "vertical_louvers"
     # linear mount
-    start: tuple[float, float] = (-5.0, 0.0)
-    end: tuple[float, float] = (5.0, 0.0)
+    start: Point2D = (-5.0, 0.0)
+    end: Point2D = (5.0, 0.0)
     # curved mount
-    path_points: list[tuple[float, float]] | None = None
+    path_points: list[Point2D] | None = None
     # canopy mount
-    center_xy: tuple[float, float] = (0.0, 0.0)
+    center_xy: Point2D = (0.0, 0.0)
     span_x: float = Field(default=10.0, gt=0.5)
     span_y: float = Field(default=10.0, gt=0.5)
     # vertical / blade sizing
@@ -445,6 +516,13 @@ class LightScreenElement(BaseElement):
     gradient_twist_deg: float = 35.0
     rows: int = Field(default=6, ge=2, le=24)
 
+    @field_validator("gradient_mode", mode="before")
+    @classmethod
+    def _coerce_gradient_mode(cls, v: Any) -> Any:
+        if v is None or (isinstance(v, str) and v.strip().lower() in ("none", "flat", "constant", "")):
+            return "uniform"
+        return v
+
 
 class TerraceTierSpec(BaseModel):
     """Single terraced floor tier for TerracedMassElement."""
@@ -452,7 +530,7 @@ class TerraceTierSpec(BaseModel):
     level: str = "L1"
     z: float
     profile: ProfileSpec
-    offset_xy: tuple[float, float] = (0.0, 0.0)
+    offset_xy: Point2D = (0.0, 0.0)
     scale: float = Field(default=1.0, gt=0.1)
     rotation_deg: float = 0.0
     eave_overhang: float = Field(default=0.85, ge=0.0, le=5.0)
@@ -496,7 +574,7 @@ class SiteContourLayer(BaseModel):
 
     z: float
     thickness: float = Field(default=0.8, gt=0.02)
-    polygon: list[tuple[float, float]] = Field(..., min_length=3)
+    polygon: list[Point2D] = Field(..., min_length=3)
 
 
 class WaterPlaneSpec(BaseModel):
@@ -504,8 +582,8 @@ class WaterPlaneSpec(BaseModel):
 
     z: float
     thickness: float = Field(default=0.25, gt=0.01)
-    polygon: list[tuple[float, float]] | None = None
-    center: tuple[float, float] = (0.0, 0.0)
+    polygon: list[Point2D] | None = None
+    center: Point2D = (0.0, 0.0)
     width: float | None = Field(default=None, gt=0.5)
     depth: float | None = Field(default=None, gt=0.5)
 
@@ -578,7 +656,7 @@ class LevelSpec(BaseModel):
     id: str = Field(..., min_length=1)
     name: str
     elevation: float
-    floor_to_floor: float = Field(default=4.0, gt=0)
+    floor_to_floor: float = Field(default=4.0, ge=0)
 
 
 class CameraPreset(BaseModel):

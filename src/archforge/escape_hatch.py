@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import ast
 import json
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -172,12 +174,186 @@ def validate_custom_code_ast(code: str) -> None:
         )
 
 
+class PersistentEscapeHatchSession:
+    """Reusable isolated subprocess worker for multiple custom_b123d elements in one compile pass.
+
+    Eliminates repeated ~3s `import build123d` overhead across N escape-hatch nodes while keeping
+    per-element isolated execution namespaces, strict AST validation, and per-element timeout kills.
+    """
+
+    def __init__(self, startup_timeout_sec: float = 25.0) -> None:
+        self._startup_timeout = startup_timeout_sec
+        self._proc: subprocess.Popen[str] | None = None
+        self._out_q: queue.Queue[str | None] | None = None
+        self._reader_thread: threading.Thread | None = None
+
+    def __enter__(self) -> "PersistentEscapeHatchSession":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    def _start_worker(self) -> None:
+        self.close()
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "archforge._b123d_worker", "--serve"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        q: queue.Queue[str | None] = queue.Queue()
+
+        def _reader() -> None:
+            assert proc.stdout is not None
+            try:
+                for line in proc.stdout:
+                    q.put(line)
+            finally:
+                q.put(None)
+
+        t = threading.Thread(target=_reader, daemon=True)
+        t.start()
+        self._proc = proc
+        self._out_q = q
+        self._reader_thread = t
+
+        try:
+            ready_line = q.get(timeout=self._startup_timeout)
+        except queue.Empty as exc:
+            self.close()
+            raise EscapeHatchError(
+                error_type="worker_startup_timeout",
+                line=None,
+                message="custom_b123d persistent worker timed out during startup",
+            ) from exc
+
+        if ready_line is None:
+            self.close()
+            raise EscapeHatchError(
+                error_type="subprocess_crash",
+                line=None,
+                message="custom_b123d persistent worker exited before becoming ready",
+            )
+
+    def _ensure_worker(self) -> None:
+        if self._proc is None or self._proc.poll() is not None:
+            self._start_worker()
+
+    def close(self) -> None:
+        proc = self._proc
+        self._proc = None
+        self._out_q = None
+        self._reader_thread = None
+        if proc is None:
+            return
+        try:
+            if proc.poll() is None and proc.stdin is not None:
+                try:
+                    proc.stdin.write('{"cmd":"shutdown"}\n')
+                    proc.stdin.flush()
+                    proc.stdin.close()
+                except Exception:
+                    pass
+                try:
+                    proc.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2.0)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+
+    def execute(
+        self,
+        code: str,
+        params: dict[str, Any] | None = None,
+        timeout_sec: float = 5.0,
+    ) -> Shape:
+        validate_custom_code_ast(code)
+        self._ensure_worker()
+        assert self._proc is not None and self._proc.stdin is not None and self._out_q is not None
+
+        with tempfile.TemporaryDirectory(prefix="archforge_b123d_") as tmpdir:
+            brep_path = Path(tmpdir) / "result.brep"
+            payload = json.dumps(
+                {
+                    "code": code,
+                    "params": params or {},
+                    "out_brep_path": str(brep_path),
+                },
+                ensure_ascii=False,
+            )
+            try:
+                self._proc.stdin.write(payload + "\n")
+                self._proc.stdin.flush()
+            except Exception as exc:
+                self.close()
+                raise EscapeHatchError(
+                    error_type="subprocess_crash",
+                    line=None,
+                    message=f"Failed to send request to custom_b123d worker: {exc}",
+                ) from exc
+
+            try:
+                line = self._out_q.get(timeout=float(timeout_sec))
+            except queue.Empty as exc:
+                self.close()
+                raise EscapeHatchError(
+                    error_type="timeout",
+                    line=None,
+                    message=f"custom_b123d execution timed out after {timeout_sec:.1f}s",
+                ) from exc
+
+            if line is None:
+                rc = self._proc.poll()
+                self.close()
+                raise EscapeHatchError(
+                    error_type="subprocess_crash",
+                    line=None,
+                    message=f"custom_b123d subprocess exited unexpectedly (code={rc})",
+                )
+
+            try:
+                res = json.loads(line.strip())
+            except json.JSONDecodeError as exc:
+                self.close()
+                raise EscapeHatchError(
+                    error_type="worker_protocol_error",
+                    line=None,
+                    message=f"Failed to parse worker output: {line[:200]}",
+                ) from exc
+
+            if res.get("status") != "ok":
+                raise EscapeHatchError(
+                    error_type=str(res.get("error_type", "runtime_error")),
+                    line=res.get("line"),
+                    message=str(res.get("message", "Unknown custom_b123d error")),
+                )
+
+            if not brep_path.exists() or brep_path.stat().st_size == 0:
+                raise EscapeHatchError(
+                    error_type="brep_transfer_error",
+                    line=None,
+                    message="Worker succeeded but .brep file was missing or empty",
+                )
+
+            return import_brep(str(brep_path))
+
+
 def execute_custom_b123d(
     code: str,
     params: dict[str, Any] | None = None,
     timeout_sec: float = 5.0,
+    session: PersistentEscapeHatchSession | None = None,
 ) -> Shape:
     """Validate and execute custom_b123d code in an isolated subprocess, returning a lossless Shape."""
+    if session is not None:
+        return session.execute(code=code, params=params, timeout_sec=timeout_sec)
+
     validate_custom_code_ast(code)
 
     with tempfile.TemporaryDirectory(prefix="archforge_b123d_") as tmpdir:

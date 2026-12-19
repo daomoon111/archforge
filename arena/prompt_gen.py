@@ -30,12 +30,12 @@ GROUP_B_CONTRACT = """## Output Contract (`archforge` Design Gene JSON)
 - Output a **single valid JSON document** conforming to the `archforge` Design Gene schema (Z-up meters, `units: "m"`).
 - Top-level keys:
   - `name` (str), `description` (str), `units`: `"m"`, `params` (optional `dict[str, float]`; numeric fields may use `"$param + 1.0"`),
-  - `levels`: `[{"id": "L1", "name": "Ground", "elevation": 0.0, "floor_to_floor": 4.0}, ...]`,
-  - `elements`: list of typed architectural elements (each with unique `id`, `kind`, `category`, `level`, `material`).
+  - `levels`: `[{"id": "L1", "name": "Ground", "elevation": 0.0, "floor_to_floor": 4.0}, ...]` (`floor_to_floor` may be `0` for top roof level),
+  - `elements`: list of typed architectural elements (each with unique `id`, `kind`, `category`, `level`, `material`; optional `repeat` for repeating columns/fins/bays without copy-pasting: `{kind: "linear", count, step: [dx,dy,dz]}`, `{kind: "grid", xs: [...], ys: [...], zs?: [0], exclude?: [[x,y]]}`, or `{kind: "polar", count, center_xy: [cx,cy], start_angle_deg?: 0, step_angle_deg?, z_step?: 0}`).
 - Allowed `category`: `slab | wall | column | arcade | stair | roof | skylight | curtain_wall | railing | monument | mass | figure | site`.
 - Allowed `material`: `warm_stone | travertine | dark_wood | oak_wood | concrete | plaster | dark_steel | bronze | glass | marble | figure_accent | site_contour | water`.
 - **Available Standard Primitives (`kind`)**:
-  1. `extrude`: `profile` (`{kind: "rectangle"|"circle"|"polygon"|"spline", width, depth, radius, points, center, rotation_deg}`), `z_base`, `height`, optional `voids` (`[{kind: "box"|"cylinder"|"extrude"|"arch_opening", ...}]`).
+  1. `extrude`: `profile` (`{kind: "rectangle"|"rounded_rectangle"|"circle"|"polygon"|"spline", width, depth, corner_radius, radius, points, center, rotation_deg}`), `z_base`, `height`, optional `voids` (`[{kind: "box"|"cylinder"|"extrude"|"arch_opening", ...}]`).
   2. `loft`: `sections` (`[{z, profile, scale, offset_xy, twist_deg}]`, >=2), `ruled` (bool), optional `voids`.
   3. `sweep`: `profile`, `path_points` (`[[x,y,z], ...]`), `smooth` (bool).
   4. `floor_slicer`: `outer_mass` (`extrude`|`loft`), `void_masses` (list), `elevations` (`[0.0, 4.0, ...]`), `slab_thickness`.

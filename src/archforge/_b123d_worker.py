@@ -105,21 +105,17 @@ def _emit(payload: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
-def main() -> int:
+def _handle_request(req: dict[str, Any], bd_ns: types.SimpleNamespace) -> dict[str, Any]:
+    from build123d import BuildPart, Compound, Part, Shape, Solid, export_brep
+
     try:
-        raw = sys.stdin.read()
-        req = json.loads(raw)
         code: str = req["code"]
         params: dict[str, Any] = req.get("params") or {}
         out_brep_path = Path(req["out_brep_path"])
     except Exception as exc:
-        _emit({"status": "error", "error_type": "worker_input_error", "line": None, "message": str(exc)})
-        return 0
+        return {"status": "error", "error_type": "worker_input_error", "line": None, "message": str(exc)}
 
     try:
-        from build123d import BuildPart, Compound, Part, Shape, Solid, export_brep
-
-        bd_ns = _build_restricted_bd()
         env: dict[str, Any] = {
             "__builtins__": _restricted_builtins(),
             "math": math,
@@ -130,79 +126,116 @@ def main() -> int:
 
         build_fn = env.get("build")
         if not callable(build_fn):
-            _emit(
-                {
-                    "status": "error",
-                    "error_type": "invalid_entrypoint",
-                    "line": None,
-                    "message": "custom_b123d code must define callable `def build(params, bd): ...`",
-                }
-            )
-            return 0
+            return {
+                "status": "error",
+                "error_type": "invalid_entrypoint",
+                "line": None,
+                "message": "custom_b123d code must define callable `def build(params, bd): ...`",
+            }
 
         res = build_fn(dict(params), bd_ns)
 
-        # Unwrap BuildPart context if returned directly
+        # Unwrap BuildPart context or list/tuple of shapes returned directly
         if isinstance(res, BuildPart):
             res = res.part
-        if res is None or not isinstance(res, (Solid, Compound, Part, Shape)):
-            _emit(
-                {
+        elif isinstance(res, (list, tuple)):
+            shapes = [s.part if isinstance(s, BuildPart) else s for s in res if s is not None]
+            if not shapes or not all(isinstance(s, (Solid, Compound, Part, Shape)) for s in shapes):
+                return {
                     "status": "error",
                     "error_type": "invalid_return",
                     "line": None,
-                    "message": f"build(params, bd) must return Solid/Compound/Part, got {type(res).__name__}",
+                    "message": "build(params, bd) returned a list/tuple containing non-Shape items",
                 }
-            )
-            return 0
+            res = shapes[0] if len(shapes) == 1 else Compound(children=shapes)
 
+        if res is None or not isinstance(res, (Solid, Compound, Part, Shape)):
+            return {
+                "status": "error",
+                "error_type": "invalid_return",
+                "line": None,
+                "message": f"build(params, bd) must return Solid/Compound/Part, got {type(res).__name__}",
+            }
+
+        repaired = False
         if not bool(res.is_valid):
-            _emit(
-                {
+            if hasattr(res, "fix"):
+                try:
+                    candidate = res.fix()
+                    if candidate is not None and bool(candidate.is_valid):
+                        res = candidate
+                        repaired = True
+                except Exception:
+                    pass
+            if not bool(res.is_valid):
+                return {
                     "status": "error",
                     "error_type": "invalid_geometry",
                     "line": None,
-                    "message": "Returned B-Rep shape failed OpenCASCADE validity check (is_valid=False)",
+                    "message": (
+                        "Returned B-Rep shape failed OpenCASCADE validity check (is_valid=False even after ShapeFix). "
+                        "Ensure consistent wire winding/orientation or use ruled=True / valid Solid primitives."
+                    ),
                 }
-            )
-            return 0
 
         vol = float(res.volume)
         if not math.isfinite(vol) or vol <= 1e-9:
-            _emit(
-                {
-                    "status": "error",
-                    "error_type": "invalid_geometry",
-                    "line": None,
-                    "message": f"Returned B-Rep shape has non-positive volume ({vol:.6g} m³)",
-                }
-            )
-            return 0
+            return {
+                "status": "error",
+                "error_type": "invalid_geometry",
+                "line": None,
+                "message": f"Returned B-Rep shape has non-positive volume ({vol:.6g} m³)",
+            }
 
         export_brep(res, str(out_brep_path))
-        _emit({"status": "ok", "volume": vol})
-        return 0
+        return {"status": "ok", "volume": vol, "repaired": repaired}
     except SyntaxError as exc:
-        _emit(
-            {
-                "status": "error",
-                "error_type": "syntax_error",
-                "line": exc.lineno,
-                "message": f"SyntaxError: {exc.msg}",
-            }
-        )
-        return 0
+        return {
+            "status": "error",
+            "error_type": "syntax_error",
+            "line": exc.lineno,
+            "message": f"SyntaxError: {exc.msg}",
+        }
     except Exception as exc:
         line = _extract_line_from_tb(exc.__traceback__)
-        _emit(
-            {
-                "status": "error",
-                "error_type": "runtime_error",
-                "line": line,
-                "message": f"{type(exc).__name__}: {exc}",
-            }
-        )
+        return {
+            "status": "error",
+            "error_type": "runtime_error",
+            "line": line,
+            "message": f"{type(exc).__name__}: {exc}",
+        }
+
+
+def main() -> int:
+    serve_mode = "--serve" in sys.argv[1:]
+    bd_ns = _build_restricted_bd()
+
+    if serve_mode:
+        _emit({"status": "ready"})
+        for raw_line in sys.stdin:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+            except Exception as exc:
+                _emit({"status": "error", "error_type": "worker_input_error", "line": None, "message": str(exc)})
+                continue
+            if req.get("cmd") == "shutdown":
+                _emit({"status": "bye"})
+                break
+            _emit(_handle_request(req, bd_ns))
         return 0
+
+    try:
+        raw = sys.stdin.read()
+        req = json.loads(raw)
+    except Exception as exc:
+        _emit({"status": "error", "error_type": "worker_input_error", "line": None, "message": str(exc)})
+        return 0
+
+    _emit(_handle_request(req, bd_ns))
+    return 0
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ from build123d import (
     Polygon,
     Polyline,
     Rectangle,
+    RectangleRounded,
     Shape,
     Solid,
     Sphere,
@@ -66,6 +67,13 @@ def make_profile_face(spec: ProfileSpec, scale: float = 1.0) -> Face:
     if spec.kind == "rectangle":
         assert spec.width is not None and spec.depth is not None
         face = make_face(Rectangle(spec.width * scale, spec.depth * scale).wire())
+    elif spec.kind == "rounded_rectangle":
+        assert spec.width is not None and spec.depth is not None
+        w = spec.width * scale
+        d = spec.depth * scale
+        cr = (spec.corner_radius if spec.corner_radius is not None else min(spec.width, spec.depth) * 0.15) * scale
+        cr = max(1e-3, min(cr, 0.495 * min(w, d)))
+        face = make_face(RectangleRounded(w, d, cr).wire())
     elif spec.kind == "circle":
         assert spec.radius is not None
         face = make_face(Circle(spec.radius * scale).wire())

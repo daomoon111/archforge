@@ -203,6 +203,13 @@ def evaluate_submission(
     char_count = len(cleaned_text)
     line_count = len(cleaned_text.splitlines()) if cleaned_text else 0
     approx_tokens = max(0, round(char_count / 3.5))
+    compact_char_count = char_count
+    if group == "b" and cleaned_text:
+        try:
+            compact_char_count = len(json.dumps(json.loads(cleaned_text), separators=(",", ":"), ensure_ascii=False))
+        except Exception:
+            compact_char_count = char_count
+    compact_approx_tokens = max(0, round(compact_char_count / 3.5))
 
     compile_ok = False
     compile_time = 0.0
@@ -261,6 +268,7 @@ def evaluate_submission(
             "sightlines": spatial_spec.get("sightlines", []),
             "clearances": spatial_spec.get("clearances", []),
             "collisions": True,
+            "stair_clearances": True,
         }
         q_res = run_spatial_queries(model=model, spec=query_spec, collisions_only=False)
         collisions = q_res.get("collisions", [])
@@ -333,8 +341,10 @@ def evaluate_submission(
         "compile_time_sec": compile_time,
         "overall_geometry_pass": overall_pass,
         "char_count": char_count,
+        "compact_char_count": compact_char_count,
         "line_count": line_count,
         "approx_tokens": approx_tokens,
+        "compact_approx_tokens": compact_approx_tokens,
         "element_count": element_count,
         "total_solid_volume_m3": round(total_solid_vol, 3),
         "collision_count": len(collisions),
