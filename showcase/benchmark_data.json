@@ -1,0 +1,266 @@
+[
+  {
+    "task_id": "T01_cliff_pavilion",
+    "title": "Cantilevered Cliffside Overlook Pavilion",
+    "brief": "Design a dramatic cliffside overlook pavilion centered near (0,0,0) in Z-up meters.\n- Site & Levels: Stepped cliffside terrace rising from South (-Y) to North (+Y), with lower ground terrace at Z=0.0m (covering roughly X in [-10,10], Y in [-8,2]) and an upper overlook deck cantilevered toward +Y (north view) at Z=3.6m (deck extending to at least Y=+6.0m, supported by structural piers/walls below).\n- Enclosure: A sheltered pavilion volume on the upper deck with roof slab/canopy around Z=7.2m, protective railings/parapets (height ~1.05m) along drop-off edges, and a framed glass opening facing North (+Y).\n- Circulation: An exterior or interior stair connecting Z=0.0m cleanly up to Z=3.6m without colliding with slabs or walls.\n- Sightline Constraint (CRITICAL): A person standing at the south entry approach [0.0, -5.0, 1.7] must have a completely unobstructed line of sight to the north-facing focal point [0.0, 5.0, 1.7] (glass is allowed along the ray, opaque walls/columns are NOT).\n- Headroom Constraint: At [0.0, 0.0, 3.6] on the upper deck, vertical headroom up to the canopy/roof must be >= 2.6m.\n- Scale: Include at least one ~1.75m scale human figure on the deck.",
+    "group_a": {
+      "compile_time_sec": 3.429,
+      "char_count": 12020,
+      "element_count": 43,
+      "overlap_m3": 0.0,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 23,
+      "breakdown": {
+        "brief": 8,
+        "spatial": 7,
+        "geo": 8
+      },
+      "notes": "Fulfills the core brief accurately with a clear entry sightline through the under-deck portal, clean north-facing curtain wall glazing, cantilevered deck with glass guardrails, exterior stair, and scale figure. However, the pavilion reads as a plainer flat-roofed box with flatter interior lighting, and the chunky, blocky stepped terrain masses flanking the piers feel less architecturally resolved than Candidate_1."
+    },
+    "group_b": {
+      "compile_time_sec": 0.29,
+      "char_count": 17679,
+      "compact_char_count": 9664,
+      "element_count": 40,
+      "overlap_m3": 0.004,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 27,
+      "breakdown": {
+        "brief": 9,
+        "spatial": 9,
+        "geo": 9
+      },
+      "notes": "Delivers every brief requirement cleanly, including a completely unobstructed central sightline between the two structural piers at entry eye level, generous headroom, a well-integrated exterior stair with landing, protective balustrades on both upper and lower drop-offs, and multiple scale figures. The barrel-vaulted ribbed skylight dramatically elevates the interior light/shadow quality, and the stepped cliffside terrain reads naturally beneath the cantilevered deck."
+    },
+    "winner": "group_b",
+    "decisive_reason": "archforge pairs complete brief fidelity and crisp structural detailing with markedly stronger architectural quality, anchored by its light-filled vaulted skylight, refined proportions, and more cohesive stepped cliffside integration.",
+    "demo_rel": "demos/T01_cliff_pavilion_compare.html",
+    "demo_kb": 0.0,
+    "hero_a_rel": "assets/T01_cliff_pavilion_group_a_hero.png",
+    "hero_b_rel": "assets/T01_cliff_pavilion_group_b_hero.png",
+    "sheet_a_rel": "assets/T01_cliff_pavilion_group_a_sheet.png",
+    "sheet_b_rel": "assets/T01_cliff_pavilion_group_b_sheet.png"
+  },
+  {
+    "task_id": "T02_atrium_spiral_stair",
+    "title": "Double-Height Atrium with Sculptural Helical Stair",
+    "brief": "Design a double-height cultural atrium centered at (0,0,0) in Z-up meters (footprint 14m wide X in [-7,7], 14m deep Y in [-7,7]).\n- Levels: L1 ground floor slab top at Z=0.0m (thickness 0.3m below Z=0), L2 mezzanine gallery slab top at Z=4.2m (thickness 0.3m from Z=3.9 to Z=4.2), roof slab/skylight at Z=8.4m.\n- Atrium Void (CRITICAL): The L2 mezzanine slab MUST have a generous central circular or polygonal void (at least 5.6m diameter centered at (0,0)) so the central sculptural stair rises cleanly through the opening WITHOUT punching through or colliding with the L2 slab.\n- Sculptural Stair: A helical or curved open-well stair centered at (0,0) rising from Z=0.0m to Z=4.2m (outer radius ~2.2m, inner radius ~0.85m, ~270 deg turn) with treads, stringers/spine, and handrails.\n- Enclosure & Safety: Perimeter structural columns/walls with generous openings on the South (-Y) entry side, and continuous balustrade (height ~1.05m) guarding the L2 atrium void edge.\n- Clearances (CRITICAL): Every point along the stair walkline AND at [0.0, -4.5, 0.05] (L1 entry) and [0.0, 4.8, 4.25] (L2 gallery) must have >= 2.2m vertical headroom, and zero solid-to-solid collision overlap.\n- Scale: Include 1–2 human scale figures (~1.75m).",
+    "group_a": {
+      "compile_time_sec": 5.386,
+      "char_count": 21627,
+      "element_count": 213,
+      "overlap_m3": 0.0,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 25,
+      "breakdown": {
+        "brief": 9,
+        "spatial": 8,
+        "geo": 8
+      },
+      "notes": "Faithfully executes the program with crisp modernist proportions, a circular spoked oculus aligned to the circular L2 void, well-integrated L2 clerestory ribbon windows, and human scale figures on both L1 and L2. The helical stair clears the L2 slab cleanly with no visible clipping, but its overly slender handrails and wire-thin L2 balustrade reduce visual legibility and structural presence compared to Candidate_1."
+    },
+    "group_b": {
+      "compile_time_sec": 1.274,
+      "char_count": 19892,
+      "compact_char_count": 12444,
+      "element_count": 56,
+      "overlap_m3": 0.007,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 26,
+      "breakdown": {
+        "brief": 9,
+        "spatial": 9,
+        "geo": 8
+      },
+      "notes": "Delivers every brief requirement with a generous circular L2 void, a well-proportioned ~270-degree helical open-well stair, a legible continuous L2 balustrade, generous South entry openings, and an L1 scale figure. The ribbed hemispherical dome skylight creates strong civic drama and rich shadow articulation across the ground floor, though the single punched L2 side window and square-to-round roof opening corners are slightly less refined."
+    },
+    "winner": "group_b",
+    "decisive_reason": "archforge achieves greater spatial drama and architectural presence through its ribbed dome skylight, rich shadow play, and more substantial, legible helical stair and L2 balustrade massing while maintaining clean geometric clearance.",
+    "demo_rel": "demos/T02_atrium_spiral_stair_compare.html",
+    "demo_kb": 0.0,
+    "hero_a_rel": "assets/T02_atrium_spiral_stair_group_a_hero.png",
+    "hero_b_rel": "assets/T02_atrium_spiral_stair_group_b_hero.png",
+    "sheet_a_rel": "assets/T02_atrium_spiral_stair_group_a_sheet.png",
+    "sheet_b_rel": "assets/T02_atrium_spiral_stair_group_b_sheet.png"
+  },
+  {
+    "task_id": "T03_vaulted_arcade_hall",
+    "title": "Classical Arched Colonnade & Ribbed Barrel-Vault Gallery",
+    "brief": "Design a symmetrical classical exhibition gallery centered at (0,0,0) in Z-up meters (width 12m X in [-6,6], length 20m Y in [-10,10]).\n- Floor Plinth: Ground floor slab top at Z=0.0m (thickness 0.35m) covering the full 12m x 20m footprint.\n- Twin Arcades: Parallel arched colonnade facades running along X=-5.4m and X=+5.4m from Y=-9.0m to Y=+9.0m (5 to 6 clean arches per side, column height ~3.4m, arch rise ~1.4m, spandrel wall up to Z=5.4m, with pier bases/capitals).\n- Ribbed Vaulted Roof: A barrel-vaulted or cross-ribbed skylight/roof spanning X=-5.6m to X=+5.6m along Y=-9.5m to Y=+9.5m, springing at Z=5.4m with ~2.6m rise, articulated structural ribs and purlins.\n- Axial Procession (CRITICAL): The central nave axis along X=0.0m from Y=-9.0m to Y=+9.0m at Z=1.7m MUST be completely unobstructed (no columns or solid walls blocking the central vista).\n- Headroom: Along the central nave [0,0,0.05], vertical clearance must be >= 5.0m.\n- Scale: Place a 1.75m scale figure inside the nave.",
+    "group_a": {
+      "compile_time_sec": 2.928,
+      "char_count": 13460,
+      "element_count": 106,
+      "overlap_m3": 0.2813,
+      "sightline_rate": 0.0,
+      "clearance_rate": 1.0,
+      "score": 8,
+      "breakdown": {
+        "brief": 3,
+        "spatial": 3,
+        "geo": 2
+      },
+      "notes": "Includes the floor plinth, twin 5-bay arched arcades, and scale figure, but suffers a catastrophic axis-orientation failure: the ribbed barrel vault is extruded vertically along Z as a towering curved shaft at one end instead of spanning horizontally along Y. This leaves the main nave completely unroofed, clips into the north end of the arcades, and blocks the axial procession."
+    },
+    "group_b": {
+      "compile_time_sec": 0.55,
+      "char_count": 9036,
+      "compact_char_count": 5893,
+      "element_count": 24,
+      "overlap_m3": 0.1241,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 27,
+      "breakdown": {
+        "brief": 9,
+        "spatial": 9,
+        "geo": 9
+      },
+      "notes": "Faithfully delivers the full brief: grounded floor plinth with paving grid, symmetrical twin 6-bay arched colonnades with bases, capitals, and spandrels, a properly oriented ribbed barrel-vault skylight with transverse ribs and longitudinal purlins, an unobstructed central axial vista with generous headroom, and a 1.75m scale figure. Proportions, shadow articulation, and structural joints are clean and coherent."
+    },
+    "winner": "group_b",
+    "decisive_reason": "archforge delivers a complete, structurally coherent ribbed barrel-vaulted gallery with an unobstructed axial vista, whereas Raw build123d misorients the vault into a vertical tower that leaves the nave unroofed and blocks the end axis.",
+    "demo_rel": "demos/T03_vaulted_arcade_hall_compare.html",
+    "demo_kb": 0.0,
+    "hero_a_rel": "assets/T03_vaulted_arcade_hall_group_a_hero.png",
+    "hero_b_rel": "assets/T03_vaulted_arcade_hall_group_b_hero.png",
+    "sheet_a_rel": "assets/T03_vaulted_arcade_hall_group_a_sheet.png",
+    "sheet_b_rel": "assets/T03_vaulted_arcade_hall_group_b_sheet.png"
+  },
+  {
+    "task_id": "T04_louvered_skybridge",
+    "title": "Curved Light-Screen Promenade & Elevated Skybridge",
+    "brief": "Design two architectural gallery wings linked by an elevated skybridge and framed by a curved timber/metal louver light-screen, centered near (0,0,0) in Z-up meters.\n- Twin Wings: West wing centered at X=-7.5m, Y=0.0m (6m x 10m, 2 levels: Z=0.0m and Z=4.2m, roof at Z=8.2m); East wing centered at X=+7.5m, Y=0.0m (6m x 10m, 2 levels: Z=0.0m and Z=4.2m, roof at Z=8.2m). Ground plaza slab at Z=0.0m spanning between them.\n- Elevated Skybridge: Spans cleanly from the West wing inner face (X=-4.5m, Y=0.0m, Z=4.2m) to the East wing inner face (X=+4.5m, Y=0.0m, Z=4.2m), width ~2.6m, with an arched soffit underside and protective railings (~1.1m tall). The bridge deck MUST connect flush without penetrating solid interior walls.\n- Curved Louver Light-Screen: Along the South plaza edge (curving around Y=-5.0m to Y=-3.5m from X=-7.0m to X=+7.0m, height ~4.0m), create a rhythmic vertical/angled louver screen with gradient blade twist or spacing to cast dramatic light stripes.\n- Clearances (CRITICAL): Under the skybridge at [0.0, 0.0, 0.05] headroom must be >= 3.0m; on the bridge deck at [0.0, 0.0, 4.25] headroom must be >= 2.6m (open sky or high canopy).\n- Sightline: Under-bridge courtyard vista from [0.0, -6.5, 1.7] to [0.0, 6.5, 1.7] must be unobstructed.\n- Scale: Include 1–2 human scale figures (one on plaza, one on bridge).",
+    "group_a": {
+      "compile_time_sec": 5.526,
+      "char_count": 14603,
+      "element_count": 129,
+      "overlap_m3": 0.0,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 23,
+      "breakdown": {
+        "brief": 8,
+        "spatial": 7,
+        "geo": 8
+      },
+      "notes": "Includes all required programmatic elements—twin wings with roof light-wells and visible interior stairs, arched-soffit skybridge, curved South screen, and both bridge and plaza scale figures—with clean, watertight geometry. However, the louver screen reads as heavy, uniform vertical posts with minimal gradient twist and a continuous overhead rail that crowds the 1.7m entry vista, and the skybridge terminates abruptly at a narrow central doorway in a mostly solid wall rather than a generous flush gallery threshold."
+    },
+    "group_b": {
+      "compile_time_sec": 0.312,
+      "char_count": 22783,
+      "compact_char_count": 14532,
+      "element_count": 102,
+      "overlap_m3": 0.2037,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 27,
+      "breakdown": {
+        "brief": 9,
+        "spatial": 9,
+        "geo": 9
+      },
+      "notes": "Faithfully delivers the twin two-level gallery wings, arched-soffit skybridge with 1.1m railings, and a curved South louver screen with clearly legible gradient blade twist. The split curved screen creates a wide, unobstructed central courtyard vista at 1.7m eye level, and the skybridge connects flush into a full-width gallery portal without wall clipping. Architectural detailing (barrel-vaulted skylights, cornices, facade ribs, and crisp louver tracks) is refined and structurally plausible; only the second ground-plaza scale figure is not clearly visible."
+    },
+    "winner": "group_b",
+    "decisive_reason": "archforge achieves markedly higher architectural refinement and brief fidelity through its genuinely twisting curved louver screen, wide unobstructed under-bridge entry vista, and full-width flush skybridge-to-gallery portal.",
+    "demo_rel": "demos/T04_louvered_skybridge_compare.html",
+    "demo_kb": 0.0,
+    "hero_a_rel": "assets/T04_louvered_skybridge_group_a_hero.png",
+    "hero_b_rel": "assets/T04_louvered_skybridge_group_b_hero.png",
+    "sheet_a_rel": "assets/T04_louvered_skybridge_group_a_sheet.png",
+    "sheet_b_rel": "assets/T04_louvered_skybridge_group_b_sheet.png"
+  },
+  {
+    "task_id": "T05_twisted_atrium_tower",
+    "title": "Twisted Sculptural Tower with Full-Height Void & Sliced Floor Plates",
+    "brief": "Design a sculptural 4-story twisted cultural tower centered at (0,0,0) in Z-up meters.\n- Outer Form: A tapered, smoothly twisted lofted architectural mass rising from Z=0.0m to Z=16.0m. Base footprint ~12m x 12m (rounded polygon or chamfered square), twisting progressively by ~45 degrees from bottom to top and tapering slightly (~0.82x scale at Z=16m).\n- Sliced Floor Plates: Clean horizontal floor slabs at Z=0.0m, Z=4.0m, Z=8.0m, Z=12.0m (thickness ~0.35m) whose outer contours exactly match the twisted loft envelope at each elevation, plus a roof crown at Z=16.0m.\n- Central Cylindrical Atrium Void (CRITICAL): A full-height circular atrium opening (radius ~2.2m centered at (0,0)) cleanly carved through all floor slabs from Z=0.0m to Z=16.0m, topped by a skylight or open oculus.\n- Perimeter Structural Fins / Facade: Expressive vertical or twisting perimeter mullions/ribs hugging the outer silhouette, leaving the ground floor entry on South (-Y) open.\n- Clearances (CRITICAL): Inside the central atrium at [0.0, 0.0, 0.4], vertical clearance upward must be >= 14.0m (open shaft to skylight/sky); on L1 perimeter ring at [4.2, 0.0, 0.4], headroom must be >= 3.2m.\n- Scale: Place a 1.75m human figure at the ground floor entry.",
+    "group_a": {
+      "compile_time_sec": 5.148,
+      "char_count": 9839,
+      "element_count": 39,
+      "overlap_m3": 0.2115,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 18,
+      "breakdown": {
+        "brief": 6,
+        "spatial": 6,
+        "geo": 6
+      },
+      "notes": "Delivers the twisted form, perimeter ribs, and open oculus cleanly, though solid atrium curbs and the absence of interior columns reduce spatial lightness and structural articulation."
+    },
+    "group_b": {
+      "compile_time_sec": 2.149,
+      "char_count": 24990,
+      "compact_char_count": 14891,
+      "element_count": 68,
+      "overlap_m3": 0.0,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 21,
+      "breakdown": {
+        "brief": 7,
+        "spatial": 7,
+        "geo": 7
+      },
+      "notes": "Meets all brief requirements with a clear twisted mass, open atrium, domed skylight, atrium balustrades, and interior columns supporting the slabs."
+    },
+    "winner": "group_b",
+    "decisive_reason": "archforge provides stronger architectural articulation and structural plausibility through its ribbed domed skylight, open atrium railings, and interior column ring.",
+    "demo_rel": "demos/T05_twisted_atrium_tower_compare.html",
+    "demo_kb": 0.0,
+    "hero_a_rel": "assets/T05_twisted_atrium_tower_group_a_hero.png",
+    "hero_b_rel": "assets/T05_twisted_atrium_tower_group_b_hero.png",
+    "sheet_a_rel": "assets/T05_twisted_atrium_tower_group_a_sheet.png",
+    "sheet_b_rel": "assets/T05_twisted_atrium_tower_group_b_sheet.png"
+  },
+  {
+    "task_id": "T06_hypar_acoustic_shell",
+    "title": "Double-Curved Hyperbolic Paraboloid Acoustic Music Pavilion",
+    "brief": "Design an iconic open-air acoustic music pavilion crowned by a true double-curved hyperbolic paraboloid (saddle / hypar) concrete/timber shell centered at (0,0,0) in Z-up meters.\n- Raised Stage Platform: Circular or elliptical stepped stone plinth at Z=0.0m (radius ~7.5m, thickness 0.4m) with a slightly raised performance stage deck at Z=0.45m toward the North (+Y, Y in [1.0, 5.5]).\n- Hyperbolic Paraboloid Shell (CRITICAL): A genuine smooth double-curved saddle shell (z = z0 + a*(x^2 - y^2) or twisted lofted saddle surface with real solid thickness ~0.22m), spanning roughly 14m x 14m, sweeping low to two diagonal ground-anchoring buttress piers (near (-6.5, -6.5) and (+6.5, +6.5) or E/W corners) and soaring high (~6.5m–7.5m) over the South audience entry and North stage.\n- Acoustic Baffles / Seating Arc: Curved stepped seating benches in the South semicircle (-Y) facing the North stage, plus sculptural suspended or radially arrayed acoustic rib fins under the saddle shell.\n- Clearances & Sightlines (CRITICAL): Audience eye [0.0, -4.5, 1.7] must have an unobstructed sightline to the stage performer [0.0, 3.0, 1.7]. Vertical headroom above stage center [0.0, 3.0, 0.5] and audience center [0.0, -2.0, 0.05] must be >= 3.5m.\n- Scale: Include 1–2 human scale figures (performer on stage + listener).",
+    "group_a": {
+      "compile_time_sec": 8.25,
+      "char_count": 12490,
+      "element_count": 59,
+      "overlap_m3": 0.0,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 21,
+      "breakdown": {
+        "brief": 7,
+        "spatial": 7,
+        "geo": 7
+      },
+      "notes": "Combines a well-proportioned hypar shell with substantial tapered buttress piers, clean arched acoustic ribs, a central seating aisle, and unobstructed sightlines."
+    },
+    "group_b": {
+      "compile_time_sec": 3.403,
+      "char_count": 21589,
+      "compact_char_count": 10650,
+      "element_count": 26,
+      "overlap_m3": 0.0,
+      "sightline_rate": 1.0,
+      "clearance_rate": 1.0,
+      "score": 19,
+      "breakdown": {
+        "brief": 7,
+        "spatial": 6,
+        "geo": 6
+      },
+      "notes": "Delivers a true hypar shell with dynamic radial soffit ribs, clear sightlines, and scale figures, though continuous seating lacks an entry aisle and the buttress piers feel undersized."
+    },
+    "winner": "group_a",
+    "decisive_reason": "Raw build123d achieves stronger structural resolution with its tapered buttress piers and cleaner circulation via the central seating aisle.",
+    "demo_rel": "demos/T06_hypar_acoustic_shell_compare.html",
+    "demo_kb": 0.0,
+    "hero_a_rel": "assets/T06_hypar_acoustic_shell_group_a_hero.png",
+    "hero_b_rel": "assets/T06_hypar_acoustic_shell_group_b_hero.png",
+    "sheet_a_rel": "assets/T06_hypar_acoustic_shell_group_a_sheet.png",
+    "sheet_b_rel": "assets/T06_hypar_acoustic_shell_group_b_sheet.png"
+  }
+]

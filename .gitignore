@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# Generated heavy 3D HTML bundles (reproducible via `python -m arena.build_showcase`)
+showcase/demos/*.html
+
 *.egg-info/
 dist/
 build/
