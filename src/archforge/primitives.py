@@ -329,14 +329,33 @@ def _make_curved_band_solid(
     extrude_dir: tuple[float, float, float],
     offset_normal_z: float = 0.0,
 ) -> Shape:
-    """Create a thick arched/wavy band by building a 2D closed band face and extruding it."""
+    """Create a thick arched/wavy band by offsetting along local in-plane curve normals and extruding."""
     # curve_pts lie in XZ (extrude along Y) or YZ (extrude along X)
-    upper = [Vector(p.X, p.Y, p.Z + offset_normal_z + thickness) for p in curve_pts]
-    lower = [Vector(p.X, p.Y, p.Z + offset_normal_z) for p in reversed(curve_pts)]
+    ed = Vector(*extrude_dir).normalized()
+    mid_idx = len(curve_pts) // 2
+    mid_tang = (curve_pts[min(len(curve_pts) - 1, mid_idx + 1)] - curve_pts[max(0, mid_idx - 1)]).normalized()
+    sign = 1.0 if mid_tang.cross(ed).Z >= 0 else -1.0
+
+    upper: list[Vector] = []
+    lower: list[Vector] = []
+    n = len(curve_pts)
+    for i, p in enumerate(curve_pts):
+        p_prev = curve_pts[max(0, i - 1)]
+        p_next = curve_pts[min(n - 1, i + 1)]
+        tang = (p_next - p_prev).normalized()
+        nrm = tang.cross(ed) * sign
+        if nrm.length < 1e-9:
+            nrm = Vector(0.0, 0.0, 1.0)
+        else:
+            nrm = nrm.normalized()
+        upper.append(p + nrm * (offset_normal_z + thickness))
+        lower.append(p + nrm * offset_normal_z)
+
+    lower_rev = list(reversed(lower))
     e_top = Spline(upper)
-    e_r = Edge.make_line(upper[-1], lower[0])
-    e_bot = Spline(lower)
-    e_l = Edge.make_line(lower[-1], upper[0])
+    e_r = Edge.make_line(upper[-1], lower_rev[0])
+    e_bot = Spline(lower_rev)
+    e_l = Edge.make_line(lower_rev[-1], upper[0])
     face = make_face(Wire([e_top, e_r, e_bot, e_l]))
     half = width / 2.0
     dx, dy, dz = extrude_dir
