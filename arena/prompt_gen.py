@@ -47,7 +47,7 @@ GROUP_B_CONTRACT = """## Output Contract (`archforge` Design Gene JSON)
   10. `helical_stair`: `center_xy`, `z_base`, `total_rise`, `inner_radius`, `outer_radius`, `start_angle_deg`, `total_angle_deg`, `include_stringers`, `include_handrails`.
   11. `cantilever_stair`: `origin` `[x,y,z]`, `direction_deg`, `total_rise`, `width`, `support_mode` (`"central_spine"|"wall_embedded"`).
   12. `balustrade`: `points` (`[[x,y], ...]`), `z_base`, `height`, `style` (`"classical"|"modern"|"parapet"`), `closed` (bool).
-  13. `light_screen`: `mount` (`"linear"|"curved"|"canopy"`), `pattern` (`"vertical_louvers"|"angled_louvers"|"diamond_lattice"|"gradient_perforated"`), `start`/`end` or `path_points` or `center_xy`+`span_x`/`span_y`, `z_base`, `height`, `spacing`, `gradient_mode`.
+  13. `light_screen`: `mount` (`"linear"|"curved"|"canopy"`), `pattern` (`"vertical_louvers"|"angled_louvers"|"diamond_lattice"|"gradient_perforated"`), `start`/`end` or `path_points` or `center_xy`+`span_x`/`span_y`, `z_base`, `height`, `spacing`, `gradient_mode` (`"uniform"|"linear"|"sine_wave"|"center_open"`).
   14. `terraced_mass`: `tiers` (`[{level, z, profile, offset_xy, scale, rotation_deg, eave_overhang, slab_thickness, parapet_height, void_profile?}]`), `include_core_shell`.
   15. `skybridge`: `start` `[x,y,z]`, `end` `[x,y,z]`, `width`, `deck_thickness`, `arch_soffit_rise`, `railing_height`, `railing_style` (`"glass"|"steel_bars"|"solid_parapet"`).
   16. `site_base`: `contours` (`[{z, thickness, polygon: [[x,y], ...]}]`), optional `water_plane`.

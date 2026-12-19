@@ -158,23 +158,30 @@ def _handle_request(req: dict[str, Any], bd_ns: types.SimpleNamespace) -> dict[s
             }
 
         repaired = False
-        if not bool(res.is_valid):
+        has_solids = len(res.solids()) > 0
+        if not bool(res.is_valid) or not has_solids:
             if hasattr(res, "fix"):
                 try:
                     candidate = res.fix()
-                    if candidate is not None and bool(candidate.is_valid):
+                    if candidate is not None and bool(candidate.is_valid) and len(candidate.solids()) > 0:
                         res = candidate
                         repaired = True
                 except Exception:
                     pass
-            if not bool(res.is_valid):
+            if not bool(res.is_valid) or len(res.solids()) == 0:
+                reason = (
+                    "0 closed solids (open Shell only; end caps missing)"
+                    if len(res.solids()) == 0
+                    else "is_valid=False even after ShapeFix"
+                )
                 return {
                     "status": "error",
                     "error_type": "invalid_geometry",
                     "line": None,
                     "message": (
-                        "Returned B-Rep shape failed OpenCASCADE validity check (is_valid=False even after ShapeFix). "
-                        "Ensure consistent wire winding/orientation or use ruled=True / valid Solid primitives."
+                        f"Returned B-Rep shape failed OpenCASCADE solid validity check ({reason}). "
+                        "For lofts, ensure end sections are planar closed polygons/faces (or use Wire.make_polygon / Face) "
+                        "so OpenCASCADE closes the solid volume."
                     ),
                 }
 
