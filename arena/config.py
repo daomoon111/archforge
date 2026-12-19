@@ -20,9 +20,9 @@ DEFAULT_RAW_WS = REPO_ROOT.parent / "arena_raw_ws"
 DEFAULT_RUNS_DIR = REPO_ROOT.parent / "arena_runs"
 DEFAULT_SECRETS_DIR = REPO_ROOT.parent / "arena_secrets"
 
-# Lightweight Google Drive synced exchange bus
+# Lightweight exchange bus (override via ARCHFORGE_EXCHANGE_DIR for Drive/synced folders)
 DEFAULT_EXCHANGE_DIR = Path(
-    os.environ.get("ARCHFORGE_EXCHANGE_DIR", r"E:\AI\exchange for archforge")
+    os.environ.get("ARCHFORGE_EXCHANGE_DIR", str(REPO_ROOT.parent / "arena_exchange"))
 )
 
 
