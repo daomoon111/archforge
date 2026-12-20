@@ -84,7 +84,7 @@ def make_profile_face(spec: ProfileSpec, scale: float = 1.0) -> Face:
             mx = sum(p[0] for p in pts) / len(pts)
             my = sum(p[1] for p in pts) / len(pts)
             pts = [(mx + (p[0] - mx) * scale, my + (p[1] - my) * scale) for p in pts]
-        face = make_face(Polygon(*pts).wire())
+        face = make_face(Polygon(*pts, align=None).wire())
     elif spec.kind == "spline":
         assert spec.points is not None
         pts = _dedup_polygon_points(spec.points)
@@ -858,7 +858,7 @@ def build_stair(spec: StairElement) -> dict[str, Any]:
                 (r_out * math.cos(a1), r_out * math.sin(a1)),
                 (r_in * math.cos(a1), r_in * math.sin(a1)),
             ]
-            tread_face = make_face(Polygon(*pts).wire())
+            tread_face = make_face(Polygon(*pts, align=None).wire())
             z_top = (i + 1) * riser
             tread_solid = extrude(tread_face, amount=step_thick).translate((0.0, 0.0, z_top - step_thick))
             parts.append(tread_solid)

@@ -84,6 +84,12 @@ class CompiledElement:
     meta: dict[str, Any] = field(default_factory=dict)
     cache_key: str = ""
     exclude_from_metrics: bool = False
+    instance_id: str = ""
+    repeat_transform: tuple[tuple[float, float, float], float, tuple[float, float]] | None = None
+
+    def __post_init__(self) -> None:
+        if not self.instance_id:
+            self.instance_id = self.source_id
 
 
 @dataclass
@@ -420,6 +426,7 @@ def _expand_repeat(items: list[CompiledElement], repeat: RepeatSpec | None) -> l
             if abs(dx) > 1e-9 or abs(dy) > 1e-9 or abs(dz) > 1e-9:
                 shp = shp.translate((dx, dy, dz))
             new_id = f"{item.id}_r{idx:02d}" if multi else item.id
+            inst_id = f"{item.source_id}#r{idx:02d}" if multi else (item.instance_id or item.source_id)
             expanded.append(
                 CompiledElement(
                     id=new_id,
@@ -436,6 +443,8 @@ def _expand_repeat(items: list[CompiledElement], repeat: RepeatSpec | None) -> l
                     meta=dict(item.meta),
                     cache_key=item.cache_key,
                     exclude_from_metrics=item.exclude_from_metrics,
+                    instance_id=inst_id,
+                    repeat_transform=((dx, dy, dz), rot_deg, (cx, cy)),
                 )
             )
     return expanded

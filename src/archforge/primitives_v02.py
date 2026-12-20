@@ -1044,7 +1044,7 @@ def build_site_base(spec: SiteBaseElement) -> dict[str, Any]:
         pts = _dedup_polygon_points(layer.polygon)
         if len(pts) < 3:
             raise ValueError(f"SiteBase '{spec.id}' contour[{idx}] requires at least 3 distinct points")
-        face = make_face(Polygon(*pts).wire())
+        face = make_face(Polygon(*pts, align=None).wire())
         solid = extrude(face, amount=layer.thickness).translate((0.0, 0.0, layer.z - layer.thickness))
         contour_parts.append(solid)
 
@@ -1053,7 +1053,7 @@ def build_site_base(spec: SiteBaseElement) -> dict[str, Any]:
         wp = spec.water_plane
         if wp.polygon is not None:
             wpts = _dedup_polygon_points(wp.polygon)
-            wface = make_face(Polygon(*wpts).wire())
+            wface = make_face(Polygon(*wpts, align=None).wire())
         else:
             assert wp.width is not None and wp.depth is not None
             wface = make_face(Rectangle(wp.width, wp.depth).wire()).translate((wp.center[0], wp.center[1], 0.0))

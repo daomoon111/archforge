@@ -229,7 +229,7 @@ def undo_last(project_dir: Path) -> dict[str, Any]:
     latest.unlink()
 
     restored_gene = parse_design_gene(restored_raw)
-    compiled = compile_gene(restored_gene)
+    compiled = compile_gene(restored_gene, base_dir=gene_path(project_dir).parent)
     return {
         "status": "undone",
         "restored_from": latest.name,
