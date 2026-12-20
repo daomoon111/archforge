@@ -575,6 +575,7 @@ class SandboxWatchServer:
                                 api_key=body.get("api_key"),
                                 base_url=body.get("base_url"),
                                 model=body.get("model"),
+                                cli_name=body.get("cli_name"),
                             )
                         except ValueError as exc:
                             self._send_json(400, {"status": "error", "error": str(exc)})

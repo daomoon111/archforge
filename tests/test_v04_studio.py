@@ -42,6 +42,7 @@ from archforge.studio import (
     STAIR_CLEARANCE_MIN_M,
     STUDIO_SYSTEM_PROMPT,
     TOUCHED_PAIR_HARD_LIMIT,
+    CliAgentBackend,
     GeminiBackend,
     MockBackend,
     OpenAICompatibleBackend,
@@ -648,11 +649,18 @@ def test_auto_select_backend_priority_and_relay_roundtrip(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """9. auto_select_backend env priority & RelayBackend prompt/needs_repair/applied closed loop."""
-    # 9a. Env priority (100% offline, never calls .generate())
+    # 9a. Env & CLI priority (100% offline, never invokes external network/CLI)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("ARCHFORGE_CLI", raising=False)
+    monkeypatch.setattr("archforge.studio.shutil.which", lambda _name: None)
     assert isinstance(auto_select_backend(), RelayBackend)
+
+    monkeypatch.setattr("archforge.studio.shutil.which", lambda name: "/usr/bin/agy" if name == "agy" else None)
+    cli_auto = auto_select_backend()
+    assert isinstance(cli_auto, CliAgentBackend)
+    assert cli_auto.cli_name == "agy"
 
     monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
     local_oai = auto_select_backend()
@@ -1061,5 +1069,72 @@ def test_studio_in_memory_config_and_mcp_inbox_flow(tmp_path: Path) -> None:
         assert code == 200
         assert st_after["pending_edit"] is None
         assert st_after["stage"] == "idle"
+    finally:
+        srv.shutdown()
+
+
+def test_cli_agent_backend_allowlist_and_mock_subprocess(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """13. CliAgentBackend enforces strict CLI allowlist and drives StudioController via mocked subprocess."""
+    import subprocess
+
+    for bad_cli in ("bash", "powershell", "cmd", "python", "agy && whoami"):
+        with pytest.raises(ValueError, match="Unsupported CLI"):
+            CliAgentBackend(cli_name=bad_cli)
+
+    monkeypatch.setattr(
+        "archforge.studio.shutil.which",
+        lambda name: f"/fake/bin/{name}" if name in ("agy", "claude", "gemini", "codex") else None,
+    )
+    captured: list[dict[str, Any]] = []
+    good_patch = {
+        "description": "Add east pavilion via CLI",
+        "upsert_elements": [_rect_box("cli_pav", cx=5.0, cy=0.0, width=2.0, depth=2.0, height=3.0)],
+    }
+
+    def _fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        captured.append({"cmd": cmd, "input": kwargs.get("input"), "shell": kwargs.get("shell")})
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(good_patch), stderr="")
+
+    monkeypatch.setattr("archforge.studio.subprocess.run", _fake_run)
+
+    proj = tmp_path / "cli_studio_proj"
+    _write_project(proj, _gene_dict([_rect_box("base_box", cx=0.0, cy=0.0, width=2.0, depth=2.0, height=3.0)]))
+
+    # Verify agy uses -p prompt argument (stdin=DEVNULL) + --disable-slash-commands + shell=False
+    agy_backend = CliAgentBackend(cli_name="agy", model="gemini-4-neon-low")
+    ctrl = StudioController(proj, backend=agy_backend, max_repairs=1)
+    res = ctrl.edit("Add east pavilion", selected_ids=["base_box"])
+    assert res["status"] == "applied"
+    assert res["committed"] is True
+    assert [e["id"] for e in load_raw_gene(proj)["elements"]] == ["base_box", "cli_pav"]
+    assert captured[-1]["shell"] is False
+    assert captured[-1]["input"] is None
+    assert "--disable-slash-commands" in captured[-1]["cmd"]
+    assert "--model" in captured[-1]["cmd"] and "gemini-4-neon-low" in captured[-1]["cmd"]
+
+    # Verify claude disables tools and passes prompt via stdin
+    claude_backend = CliAgentBackend(cli_name="claude")
+    out_claude = claude_backend.generate("SYS", "USR")
+    assert "cli_pav" in out_claude
+    assert "--tools" in captured[-1]["cmd"] and "" in captured[-1]["cmd"]
+    assert captured[-1]["input"] is not None and "USR" in captured[-1]["input"]
+
+    # Verify HTTP /api/studio/config rejects non-allowlisted CLI with HTTP 400
+    import urllib.error
+
+    gpath = gene_path(proj)
+    srv = SandboxWatchServer([gpath], port=0, debounce_sec=0.05, poll_interval_sec=0.02, studio_controller=ctrl)
+    srv.start_background()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            _http_json(srv.port, "POST", "/api/studio/config", {"provider": "cli", "cli_name": "powershell"})
+        assert exc_info.value.code == 400
+        code_ok, st_ok = _http_json(srv.port, "POST", "/api/studio/config", {"provider": "cli", "cli_name": "agy"})
+        assert code_ok == 200
+        assert st_ok["provider"] == "cli"
+        assert st_ok["cli_name"] == "agy"
+        assert st_ok["direct_connected"] is True
     finally:
         srv.shutdown()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import copy, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import copy, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
@@ -13,6 +13,7 @@ from .state import _apply_patch_to_raw, _atomic_write_json, _push_snapshot, gene
 
 SELECTION_REL_PATH = ".archforge/studio_selection.json"
 INBOX_REL_PATH = ".archforge/studio_inbox.json"
+SUPPORTED_CLI_AGENTS: tuple[str, ...] = ("agy", "claude", "gemini", "codex")
 DELTA_OVERLAP_HARD_LIMIT = 0.02
 TOUCHED_PAIR_HARD_LIMIT = 0.05
 TOTAL_OVERLAP_HARD_LIMIT = 0.12
@@ -103,6 +104,96 @@ class OpenAICompatibleBackend:
         return str(choices[0].get("message", {}).get("content", "")).strip()
 
 
+def detect_installed_clis() -> list[str]:
+    """Return allowlisted local AI CLIs currently available on PATH."""
+    return [name for name in SUPPORTED_CLI_AGENTS if shutil.which(name)]
+
+
+class CliAgentBackend:
+    """Zero-API-key backend invoking an allowlisted local AI CLI (agy|claude|gemini|codex)."""
+
+    provider_name = "cli"
+
+    def __init__(self, cli_name: str | None = None, model: str | None = None, timeout_sec: float = 120.0) -> None:
+        raw_cli = (cli_name or "").strip().lower()
+        raw_model = (model or "").strip() or None
+        if ":" in raw_cli and not raw_model:
+            raw_cli, raw_model = raw_cli.split(":", 1)
+            raw_model = raw_model.strip() or None
+        if not raw_cli:
+            if raw_model and raw_model.lower() in SUPPORTED_CLI_AGENTS:
+                raw_cli, raw_model = raw_model.lower(), None
+            else:
+                avail = detect_installed_clis()
+                if not avail:
+                    raise ValueError(f"No supported local AI CLI found on PATH ({', '.join(SUPPORTED_CLI_AGENTS)})")
+                raw_cli = avail[0]
+        if raw_cli not in SUPPORTED_CLI_AGENTS:
+            raise ValueError(f"Unsupported CLI '{raw_cli}' (allowed: {', '.join(SUPPORTED_CLI_AGENTS)})")
+        exe = shutil.which(raw_cli)
+        if not exe:
+            raise ValueError(f"Local CLI '{raw_cli}' is not installed on PATH")
+        self.cli_name = raw_cli
+        self.executable = exe
+        self.cli_model = raw_model if (raw_model and raw_model.lower() != raw_cli) else None
+        self.model_name = f"{raw_cli}:{self.cli_model}" if self.cli_model else raw_cli
+        self.timeout_sec = timeout_sec
+
+    def _build_command(self, combined_prompt: str) -> tuple[list[str], str | None]:
+        if self.cli_name == "agy":
+            cmd = [self.executable, "--disable-slash-commands", "--output-format", "text", "--effort", "low"]
+            if self.cli_model:
+                cmd.extend(["--model", self.cli_model])
+            cmd.extend(["-p", combined_prompt])
+            return cmd, None
+        if self.cli_name == "claude":
+            cmd = [self.executable, "-p", "--tools", "", "--output-format", "text"]
+            if self.cli_model:
+                cmd.extend(["--model", self.cli_model])
+            return cmd, combined_prompt
+        if self.cli_name == "gemini":
+            cmd = [self.executable, "-p", ""]
+            if self.cli_model:
+                cmd.extend(["-m", self.cli_model])
+            return cmd, combined_prompt
+        cmd = [self.executable, "exec", "--skip-git-repo-check"]
+        if self.cli_model:
+            cmd.extend(["-m", self.cli_model])
+        cmd.append("-")
+        return cmd, combined_prompt
+
+    def generate(self, system_prompt: str, user_prompt: str) -> str:
+        combined = (
+            "Do NOT call any tools or read/write files. Return ONLY a single valid JSON object.\n\n"
+            f"{system_prompt}\n\n---\n\n{user_prompt}\n"
+        )
+        cmd, stdin_txt = self._build_command(combined)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    input=stdin_txt,
+                    stdin=subprocess.DEVNULL if stdin_txt is None else None,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    cwd=td,
+                    timeout=self.timeout_sec,
+                    shell=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(f"Local CLI '{self.cli_name}' timed out after {int(self.timeout_sec)}s") from exc
+        out = (proc.stdout or "").strip()
+        if proc.returncode != 0:
+            err = (proc.stderr or out or "").strip()[:320]
+            raise RuntimeError(f"Local CLI '{self.cli_name}' exited {proc.returncode}: {err}")
+        if not out:
+            err = (proc.stderr or "").strip()[:320]
+            raise RuntimeError(f"Local CLI '{self.cli_name}' returned empty output{(': ' + err) if err else ''}")
+        return out
+
+
 class RelayBackend:
     provider_name = "relay"
     model_name = "manual-relay"
@@ -138,12 +229,18 @@ def auto_select_backend(provider: str = "auto", model: str | None = None) -> LLM
     p = (provider or "auto").strip().lower()
     if p == "gemini": return GeminiBackend(model=model)
     if p == "openai": return OpenAICompatibleBackend(model=model)
-    if p == "relay": return RelayBackend()
-    if p != "auto": raise ValueError(f"Unsupported Studio provider '{provider}' (use auto|gemini|openai|relay)")
+    if p == "cli": return CliAgentBackend(cli_name=os.environ.get("ARCHFORGE_CLI") or None, model=model)
+    if p in ("relay", "mcp"): return RelayBackend()
+    if p != "auto": raise ValueError(f"Unsupported Studio provider '{provider}' (use auto|gemini|openai|cli|relay)")
     if os.environ.get("GEMINI_API_KEY", "").strip(): return GeminiBackend(model=model)
     oai_url = os.environ.get("OPENAI_BASE_URL", "").strip()
     if os.environ.get("OPENAI_API_KEY", "").strip() or (oai_url and _is_local_url(oai_url)):
         return OpenAICompatibleBackend(model=model)
+    env_cli = os.environ.get("ARCHFORGE_CLI", "").strip()
+    if env_cli:
+        return CliAgentBackend(cli_name=env_cli, model=model)
+    if detect_installed_clis():
+        return CliAgentBackend(model=model)
     return RelayBackend()
 
 
@@ -343,20 +440,24 @@ class StudioController:
         api_key: str | None = None,
         base_url: str | None = None,
         model: str | None = None,
+        cli_name: str | None = None,
     ) -> dict[str, Any]:
         """Switch LLM backend strictly in-memory (API keys are never persisted to disk)."""
         p = (provider or "").strip().lower()
         key = (api_key or "").strip() or None
         url = (base_url or "").strip() or None
         mdl = (model or "").strip() or None
+        cli_n = (cli_name or "").strip() or None
         if p == "gemini":
             new_backend: LLMBackend = GeminiBackend(api_key=key, model=mdl)
         elif p == "openai":
             new_backend = OpenAICompatibleBackend(api_key=key or "", base_url=url, model=mdl)
+        elif p == "cli":
+            new_backend = CliAgentBackend(cli_name=cli_n, model=mdl)
         elif p in ("mcp", "relay"):
             new_backend = RelayBackend()
         else:
-            raise ValueError(f"Unsupported provider '{provider}' (use gemini|openai|mcp)")
+            raise ValueError(f"Unsupported provider '{provider}' (use cli|gemini|openai|mcp)")
         with self._lock:
             self.backend = new_backend
             label = "MCP Companion Mode" if isinstance(new_backend, RelayBackend) else f"Connected to {new_backend.provider_name} ({new_backend.model_name})"
@@ -414,6 +515,8 @@ class StudioController:
             "project_dir": str(self.project_dir),
             "provider": self.backend.provider_name,
             "model": self.backend.model_name,
+            "cli_name": getattr(self.backend, "cli_name", None),
+            "available_clis": detect_installed_clis(),
             "base_url": getattr(self.backend, "base_url", None),
             "direct_connected": not isinstance(self.backend, RelayBackend),
             "relay_mode": isinstance(self.backend, RelayBackend),

@@ -331,8 +331,8 @@ def cmd_studio(
     project_dir: Path = typer.Option(Path("."), "--dir", "-d", help="Project directory (auto-initializes if empty)"),
     port: int = typer.Option(8765, "--port", help="Local HTTP server port"),
     model: Optional[str] = typer.Option(None, "--model", "-m", help="Override LLM model name"),
-    provider: Literal["auto", "gemini", "openai", "relay"] = typer.Option(
-        "auto", "--provider", help="LLM provider: auto (Gemini -> OpenAI/Ollama -> Relay), gemini, openai, or relay"
+    provider: Literal["auto", "gemini", "openai", "cli", "relay"] = typer.Option(
+        "auto", "--provider", help="LLM provider: auto (API/Ollama -> Local CLI -> MCP), gemini, openai, cli, or relay"
     ),
     max_repairs: int = typer.Option(2, "--max-repairs", help="Maximum silent B-Rep self-repair rounds"),
     relay_dir: Optional[Path] = typer.Option(

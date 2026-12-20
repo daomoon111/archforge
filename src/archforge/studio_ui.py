@@ -26,7 +26,7 @@ _STUDIO_UI_SNIPPET = r"""<style>
 .st-link{background:none;border:none;color:var(--accent,#e09f52);cursor:pointer;font-size:11px;padding:0 4px;text-decoration:underline}
 .st-drawer{display:none;margin-top:7px;padding-top:7px;border-top:1px solid var(--border,rgba(255,255,255,.12))}
 .st-drawer.open{display:block}
-.st-grid{display:grid;grid-template-columns:130px 1fr 1fr;gap:6px;margin-bottom:6px}
+.st-grid{display:grid;grid-template-columns:165px 1fr 1fr;gap:6px;margin-bottom:6px}
 #studio-mcp-json{margin:5px 0;padding:7px 8px;background:var(--bg,#0f1115);border:1px solid var(--border,rgba(255,255,255,.14));border-radius:7px;font:11px/1.35 ui-monospace,Consolas,monospace;overflow-x:auto;max-height:92px;color:#d1d5db}
 #studio-manual-box{display:none;margin-top:6px} #studio-manual-box.open{display:block}
 #studio-manual-json{width:100%;box-sizing:border-box;min-height:58px;max-height:130px;resize:vertical;background:var(--bg,#0f1115);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:7px;padding:6px 8px;font:11px/1.35 ui-monospace,Consolas,monospace}
@@ -47,21 +47,23 @@ _STUDIO_UI_SNIPPET = r"""<style>
   </div>
   <div id="studio-status">
     <span><span id="studio-status-txt">Ready</span><button id="studio-cancel-q" class="st-link" type="button" style="display:none">Cancel</button></span>
-    <span id="studio-provider"></span>
+    <span id="studio-provider" class="notranslate" translate="no"></span>
   </div>
   <div id="studio-cfg" class="st-drawer">
     <div class="st-grid">
       <select id="studio-cfg-prov" class="st-field">
+        <option value="cli">Local CLI (No API Key)</option>
         <option value="gemini">Gemini API</option>
         <option value="openai">OpenAI / Ollama</option>
         <option value="mcp">MCP Only (No Key)</option>
       </select>
-      <input id="studio-cfg-model" class="st-field" type="text" placeholder="Model (e.g. gemini-2.5-flash)" />
+      <select id="studio-cfg-cli" class="st-field notranslate" translate="no"></select>
+      <input id="studio-cfg-model" class="st-field notranslate" translate="no" type="text" placeholder="Optional model override" />
       <input id="studio-cfg-key" class="st-field" type="password" placeholder="API Key (optional for localhost Ollama)" autocomplete="off" />
     </div>
     <div class="st-row">
-      <input id="studio-cfg-url" class="st-field" type="text" placeholder="Base URL (e.g. https://api.openai.com/v1 or http://localhost:11434/v1)" style="display:none" />
-      <span class="st-hint" style="flex:1">In-memory only — keys are never written to disk.</span>
+      <input id="studio-cfg-url" class="st-field notranslate" translate="no" type="text" placeholder="Base URL (e.g. https://api.openai.com/v1 or http://localhost:11434/v1)" style="display:none" />
+      <span id="studio-cfg-note" class="st-hint" style="flex:1">Uses your local logged-in CLI — zero API key.</span>
       <button id="studio-cfg-save" class="st-btn sm pri" type="button">Save &amp; Connect</button>
     </div>
   </div>
@@ -73,9 +75,9 @@ _STUDIO_UI_SNIPPET = r"""<style>
         <button id="studio-toggle-manual" class="st-btn sm" type="button">Manual JSON</button>
       </span>
     </div>
-    <pre id="studio-mcp-json">{}</pre>
+    <pre id="studio-mcp-json" class="notranslate" translate="no">{}</pre>
     <div id="studio-manual-box">
-      <textarea id="studio-manual-json" placeholder="Optional: paste a JSON patch or full model here to apply directly..."></textarea>
+      <textarea id="studio-manual-json" class="notranslate" translate="no" placeholder="Optional: paste a JSON patch or full model here to apply directly..."></textarea>
       <div class="st-row" style="justify-content:flex-end;margin-top:4px">
         <button id="studio-manual-apply" class="st-btn sm pri" type="button">Apply JSON</button>
       </div>
@@ -89,10 +91,11 @@ _STUDIO_UI_SNIPPET = r"""<style>
   const pillsEl = $("studio-pills"), inputEl = $("studio-input"), sendBtn = $("studio-send"), undoBtn = $("studio-undo");
   const statusEl = $("studio-status"), statusTxt = $("studio-status-txt"), provEl = $("studio-provider"), cancelQBtn = $("studio-cancel-q");
   const cfgBtn = $("studio-cfg-btn"), mcpBtn = $("studio-mcp-btn"), cfgDrw = $("studio-cfg"), mcpDrw = $("studio-mcp");
-  const cfgProv = $("studio-cfg-prov"), cfgModel = $("studio-cfg-model"), cfgKey = $("studio-cfg-key"), cfgUrl = $("studio-cfg-url"), cfgSave = $("studio-cfg-save");
+  const cfgProv = $("studio-cfg-prov"), cfgCli = $("studio-cfg-cli"), cfgModel = $("studio-cfg-model"), cfgKey = $("studio-cfg-key"), cfgUrl = $("studio-cfg-url"), cfgNote = $("studio-cfg-note"), cfgSave = $("studio-cfg-save");
   const mcpJsonEl = $("studio-mcp-json"), copyMcpBtn = $("studio-copy-mcp"), toggleManualBtn = $("studio-toggle-manual");
   const manualBox = $("studio-manual-box"), manualJsonEl = $("studio-manual-json"), manualApplyBtn = $("studio-manual-apply"), manualErrEl = $("studio-manual-err");
-  let selectedIds = [], boxHelpers = [], busy = false, directConnected = false, mcpConfigText = "";
+  let selectedIds = [], boxHelpers = [], busy = false, directConnected = false, mcpConfigText = "", cfgInitialized = false;
+  const ALL_CLIS = ["agy", "claude", "gemini", "codex"];
   const fmtZ = (v) => Number.isFinite(v) ? String(Math.round(v * 100) / 100) : "?";
   const toast = (msg, kind) => { if (typeof showToast === "function") showToast(msg, kind === "err" ? "error" : (kind || "ok"), false); };
   const findRec = (id) => (typeof meshRecords !== "undefined" && Array.isArray(meshRecords)) ? meshRecords.find((r) => r && r.data && r.data.id === id) || null : null;
@@ -120,7 +123,7 @@ _STUDIO_UI_SNIPPET = r"""<style>
     for (const id of selectedIds) {
       const rec = findRec(id), d = rec && rec.data ? rec.data : null;
       const pill = document.createElement("span"), lbl = document.createElement("b"), rm = document.createElement("button");
-      pill.className = "st-pill"; lbl.textContent = (d && d.source_id && d.source_id !== id) ? `${id} (${d.source_id})` : id; pill.appendChild(lbl);
+      pill.className = "st-pill notranslate"; pill.setAttribute("translate", "no"); lbl.textContent = (d && d.source_id && d.source_id !== id) ? `${id} (${d.source_id})` : id; pill.appendChild(lbl);
       if (d) {
         const meta = document.createElement("span"), zTxt = (d.bbox && d.bbox.min && d.bbox.max) ? `, Z ${fmtZ(d.bbox.min[2])}..${fmtZ(d.bbox.max[2])}m` : "";
         meta.textContent = `[${d.category || "part"}${zTxt}]`; pill.appendChild(meta);
@@ -140,21 +143,42 @@ _STUDIO_UI_SNIPPET = r"""<style>
     selectedIds = Array.from(new Set((nextIds || []).filter(Boolean))); renderPills(); refreshHighlights();
     if (syncServer) api("/api/studio/selection", { selected_ids: selectedIds }).catch((e) => setStatus(`Selection sync failed: ${e.message}`, "err", false));
   }
+  function populateClis(avail, activeCli) {
+    const list = Array.isArray(avail) ? avail : [];
+    const cur = activeCli || cfgCli.value || list[0] || ALL_CLIS[0];
+    cfgCli.textContent = "";
+    for (const c of ALL_CLIS) {
+      const opt = document.createElement("option");
+      const found = list.includes(c);
+      opt.value = c; opt.textContent = found ? `${c} (detected)` : `${c} (not on PATH)`;
+      cfgCli.appendChild(opt);
+    }
+    if (ALL_CLIS.includes(cur)) cfgCli.value = cur;
+  }
   function syncCfgInputs() {
     const p = cfgProv.value;
+    cfgCli.style.display = p === "cli" ? "block" : "none";
     cfgUrl.style.display = p === "openai" ? "block" : "none";
     cfgModel.style.display = p === "mcp" ? "none" : "block";
-    cfgKey.style.display = p === "mcp" ? "none" : "block";
-    cfgModel.placeholder = p === "gemini" ? "Model (default: gemini-2.5-flash)" : "Model (e.g. gpt-4o-mini / qwen2.5-coder)";
+    cfgKey.style.display = (p === "gemini" || p === "openai") ? "block" : "none";
+    cfgModel.placeholder = p === "cli" ? "Optional model override (blank = default)" : (p === "gemini" ? "Model (default: gemini-2.5-flash)" : "Model (e.g. gpt-4o-mini / qwen2.5-coder)");
+    cfgNote.textContent = p === "cli" ? "Runs your local CLI (agy/claude/gemini/codex) — zero API key." : (p === "mcp" ? "Keyless MCP Companion Mode — drive 3D via your external Agent." : "In-memory only — keys are never written to disk.");
   }
   function applyStatus(st) {
     directConnected = !!st.direct_connected;
+    populateClis(st.available_clis, st.cli_name);
+    if (!cfgInitialized) {
+      cfgInitialized = true;
+      cfgProv.value = st.provider === "cli" ? "cli" : (st.provider === "gemini" || st.provider === "openai" ? st.provider : ((st.available_clis && st.available_clis.length) ? "cli" : "gemini"));
+      syncCfgInputs();
+    }
     sendBtn.textContent = directConnected ? "Send" : "Queue for Agent";
     inputEl.placeholder = directConnected ? "Describe your edit... (Enter to generate & auto-verify)" : "Anchor a 3D part & queue an edit for your MCP Agent... (or Connect AI)";
-    cfgBtn.className = "st-btn sm" + (directConnected ? " on" : "") + (cfgDrw.classList.contains("open") ? " active" : "");
-    cfgBtn.textContent = directConnected ? `AI: ${st.model || st.provider}` : "Connect AI";
+    cfgBtn.className = "st-btn sm notranslate" + (directConnected ? " on" : "") + (cfgDrw.classList.contains("open") ? " active" : "");
+    cfgBtn.setAttribute("translate", "no");
+    cfgBtn.textContent = directConnected ? (st.provider === "cli" ? `CLI: ${st.model || st.cli_name}` : `AI: ${st.model || st.provider}`) : "Connect AI";
     mcpBtn.className = "st-btn sm" + (!directConnected ? " on" : "") + (mcpDrw.classList.contains("open") ? " active" : "");
-    provEl.textContent = directConnected ? `Direct AI · ${st.provider}` : "MCP Companion · Selection synced";
+    provEl.textContent = directConnected ? (st.provider === "cli" ? `Local CLI · ${st.model || st.cli_name}` : `Direct AI · ${st.provider}`) : "MCP Companion · Selection synced";
     if (st.mcp_config) { mcpConfigText = JSON.stringify(st.mcp_config, null, 2); mcpJsonEl.textContent = mcpConfigText; }
     if (st.pending_edit && st.pending_edit.instruction) {
       const q = st.pending_edit.instruction;
@@ -229,7 +253,7 @@ _STUDIO_UI_SNIPPET = r"""<style>
   cfgSave.onclick = async () => {
     if (busy) return; setBusy(true);
     try {
-      const st = await api("/api/studio/config", { provider: cfgProv.value, model: cfgModel.value.trim() || null, api_key: cfgKey.value.trim() || null, base_url: cfgUrl.value.trim() || null });
+      const st = await api("/api/studio/config", { provider: cfgProv.value, cli_name: cfgProv.value === "cli" ? cfgCli.value : null, model: cfgModel.value.trim() || null, api_key: cfgKey.value.trim() || null, base_url: cfgUrl.value.trim() || null });
       cfgKey.value = ""; cfgDrw.classList.remove("open"); applyStatus(st);
       toast(st.direct_connected ? `Connected to ${st.model}` : "Switched to MCP Mode", "ok");
     } catch (e) { toast(e.message, "err"); setStatus(`Config error: ${e.message}`, "err", false); } finally { setBusy(false); }
