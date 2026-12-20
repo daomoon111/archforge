@@ -10,7 +10,7 @@ import typer
 
 from .compiler import compile_gene
 from .schema import DesignGene, PatchSpec, parse_design_gene
-from .state import apply_patch, gene_path, init_project, load_gene, undo_last
+from .state import PatchValidationError, apply_patch, gene_path, init_project, load_gene, undo_last
 
 app = typer.Typer(
     name="archforge",
@@ -110,6 +110,9 @@ def cmd_apply(
         patch = PatchSpec.model_validate(raw_patch)
         res = apply_patch(project_dir=project_dir, patch=patch, dry_run=dry_run)
         _emit(res)
+    except PatchValidationError as exc:
+        _emit({"status": "error", "committed": False, "error": str(exc), "errors": exc.errors})
+        raise typer.Exit(code=1) from exc
     except Exception as exc:
         _fail(str(exc))
 

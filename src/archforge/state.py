@@ -9,11 +9,20 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .compiler import CompiledModel, compile_gene
+from .compiler import compile_gene
 from .schema import DesignGene, PatchSpec, parse_design_gene
 
 GENE_FILENAME = "design_gene.json"
 HISTORY_DIRNAME = ".archforge/history"
+
+
+class PatchValidationError(ValueError):
+    """Candidate diagnostics for callers that need per-element failures."""
+
+    def __init__(self, errors: list[dict[str, Any]]) -> None:
+        self.errors = errors
+        details = "; ".join(f"{e['id']} ({e['error_type']}): {e['message']}" for e in errors)
+        super().__init__(f"Patch rejected: {details}")
 
 
 def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
@@ -158,13 +167,18 @@ def apply_patch(
     """Validate, compile-check, and atomically apply a PatchSpec (with rollback on error)."""
     before_raw = load_raw_gene(project_dir)
     before_gene = parse_design_gene(before_raw)
-    before_compiled: CompiledModel | None = compile_gene(before_gene) if before_gene.elements else None
+    base_dir = gene_path(project_dir).parent
+    before_compiled = compile_gene(before_gene, base_dir=base_dir) if before_gene.elements else None
 
     candidate_raw, changes = _apply_patch_to_raw(before_raw, patch)
 
     # Full schema + 3D OpenCASCADE geometry verification before committing
     candidate_gene = parse_design_gene(candidate_raw)
-    candidate_compiled = compile_gene(candidate_gene)
+    candidate_compiled = compile_gene(candidate_gene, base_dir=base_dir)
+    # Partial models are useful for preview. Only the candidate must be complete
+    # so a patch can also repair an existing broken project.
+    if candidate_compiled.errors:
+        raise PatchValidationError(candidate_compiled.errors)
 
     before_metrics = before_compiled.metrics if before_compiled else {}
     after_metrics = candidate_compiled.metrics

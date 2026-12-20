@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -193,6 +194,17 @@ class PersistentEscapeHatchSession:
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.close()
 
+    @staticmethod
+    def _worker_env() -> dict[str, str]:
+        env = os.environ.copy()
+        pkg_root = str(Path(__file__).resolve().parents[1])
+        existing = env.get("PYTHONPATH", "")
+        parts = [pkg_root]
+        if existing:
+            parts.extend(p for p in existing.split(os.pathsep) if p and p != pkg_root)
+        env["PYTHONPATH"] = os.pathsep.join(parts)
+        return env
+
     def _start_worker(self) -> None:
         self.close()
         proc = subprocess.Popen(
@@ -202,8 +214,10 @@ class PersistentEscapeHatchSession:
             stderr=subprocess.PIPE,
             text=True,
             bufsize=1,
+            env=self._worker_env(),
         )
         q: queue.Queue[str | None] = queue.Queue()
+        stderr_chunks: list[str] = []
 
         def _reader() -> None:
             assert proc.stdout is not None
@@ -213,8 +227,19 @@ class PersistentEscapeHatchSession:
             finally:
                 q.put(None)
 
+        def _stderr_reader() -> None:
+            assert proc.stderr is not None
+            try:
+                for line in proc.stderr:
+                    if len(stderr_chunks) < 40:
+                        stderr_chunks.append(line)
+            except Exception:
+                pass
+
         t = threading.Thread(target=_reader, daemon=True)
+        t_err = threading.Thread(target=_stderr_reader, daemon=True)
         t.start()
+        t_err.start()
         self._proc = proc
         self._out_q = q
         self._reader_thread = t
@@ -223,18 +248,24 @@ class PersistentEscapeHatchSession:
             ready_line = q.get(timeout=self._startup_timeout)
         except queue.Empty as exc:
             self.close()
+            t_err.join(timeout=0.2)
+            err_tail = "".join(stderr_chunks).strip()[-300:]
+            detail = f": {err_tail}" if err_tail else ""
             raise EscapeHatchError(
                 error_type="worker_startup_timeout",
                 line=None,
-                message="custom_b123d persistent worker timed out during startup",
+                message=f"custom_b123d persistent worker timed out during startup{detail}",
             ) from exc
 
         if ready_line is None:
             self.close()
+            t_err.join(timeout=0.2)
+            err_tail = "".join(stderr_chunks).strip()[-300:]
+            detail = f": {err_tail}" if err_tail else ""
             raise EscapeHatchError(
                 error_type="subprocess_crash",
                 line=None,
-                message="custom_b123d persistent worker exited before becoming ready",
+                message=f"custom_b123d persistent worker exited before becoming ready{detail}",
             )
 
     def _ensure_worker(self) -> None:
@@ -375,6 +406,7 @@ def execute_custom_b123d(
                 text=True,
                 timeout=float(timeout_sec),
                 check=False,
+                env=PersistentEscapeHatchSession._worker_env(),
             )
         except subprocess.TimeoutExpired as exc:
             raise EscapeHatchError(
