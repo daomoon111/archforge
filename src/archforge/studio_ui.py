@@ -21,7 +21,9 @@ _STUDIO_UI_SNIPPET = r"""<style>
 .st-btn.on{border-color:var(--ok,#34d399);color:var(--ok,#34d399)}
 .st-btn.active{border-color:var(--accent,#e09f52);color:var(--accent,#e09f52)}
 .st-btn:disabled{opacity:.48;cursor:not-allowed}
-#studio-status{margin-top:5px;font-size:11px;color:var(--muted,#9ca3af);display:flex;justify-content:space-between;gap:8px;align-items:center}
+#studio-status{margin-top:5px;font-size:11px;color:var(--muted,#9ca3af);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+#studio-status>span:first-child{min-width:0;flex:1;max-height:46px;overflow-y:auto;word-break:break-word}
+#studio-provider{white-space:nowrap;flex-shrink:0}
 #studio-status.ok{color:var(--ok,#34d399)} #studio-status.err{color:var(--err,#f87171)} #studio-status.busy{color:var(--accent,#e09f52)}
 .st-link{background:none;border:none;color:var(--accent,#e09f52);cursor:pointer;font-size:11px;padding:0 4px;text-decoration:underline}
 .st-drawer{display:none;margin-top:7px;padding-top:7px;border-top:1px solid var(--border,rgba(255,255,255,.12))}
@@ -196,9 +198,9 @@ _STUDIO_UI_SNIPPET = r"""<style>
     cfgBtn.classList.toggle("active", oCfg); mcpBtn.classList.toggle("active", oMcp);
   }
   function formatFailures(res) {
-    const parts = []; if (res.error) parts.push(res.error);
-    if (Array.isArray(res.failures) && res.failures.length) parts.push(res.failures.map((f) => typeof f === "string" ? f : (f.message || JSON.stringify(f))).join("; "));
-    return parts.join(" | ") || "Edit rejected by physics court";
+    if (res.error && typeof res.error === "string" && res.error.trim()) return res.error.trim();
+    if (Array.isArray(res.failures) && res.failures.length) return res.failures.map((f) => typeof f === "string" ? f : (f.message || JSON.stringify(f))).join("; ");
+    return "Edit rejected by physics court";
   }
   async function submitAction(manualJson) {
     if (busy) return;

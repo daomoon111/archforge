@@ -612,6 +612,8 @@ def test_studio_controller_mock_silent_self_repair_and_exhaustion_preserves_disk
     def _repair_responder(_sys_p: str, usr_p: str) -> dict[str, Any]:
         if "Collision gate failed" in usr_p:
             assert "pav_a" in usr_p and "pav_b" in usr_p
+            assert "Your Previous Candidate JSON" in usr_p
+            assert '"center":[1.0,0.0]' in usr_p or '"center": [1.0, 0.0]' in usr_p
             return good_full_gene
         return bad_full_gene
 
@@ -1112,7 +1114,12 @@ def test_cli_agent_backend_allowlist_and_mock_subprocess(
     assert captured[-1]["shell"] is False
     assert captured[-1]["input"] is None
     assert "--disable-slash-commands" in captured[-1]["cmd"]
+    assert "--effort" in captured[-1]["cmd"] and "low" in captured[-1]["cmd"]
     assert "--model" in captured[-1]["cmd"] and "gemini-4-neon-low" in captured[-1]["cmd"]
+
+    # Verify repair prompts escalate agy --effort to medium
+    agy_backend.generate("SYS", "## Deterministic B-Rep Physics Verification FAILED\nCollision")
+    assert "--effort" in captured[-1]["cmd"] and "medium" in captured[-1]["cmd"]
 
     # Verify claude disables tools and passes prompt via stdin
     claude_backend = CliAgentBackend(cli_name="claude")

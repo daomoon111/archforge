@@ -44,8 +44,9 @@ SCHEMA_CHEATSHEET = """Compact DesignGene / PatchSpec Schema (Z-up meters, units
 STUDIO_SYSTEM_PROMPT = f"""You are the AI architectural geometry engine inside archforge Studio (Z-up meters, units="m").
 Return ONLY a single valid JSON object (no prose outside JSON).
 {SCHEMA_CHEATSHEET}
+Architectural craft: prefer expressive built-in primitives (`pointed_arcade`, `ribbed_vault`, `ribbed_skylight`, `helical_stair`, `cantilever_stair`, `balustrade`, `light_screen`, `arch_opening` voids, and `custom_b123d` for bespoke roofs/shells) over plain stacked cylinders/boxes; for a major full-scene redesign on an existing project you may return a complete DesignGene JSON.
 Non-planar closed spline tip (Roger Maitland / gumyr): when lofting non-planar closed spline Wires (e.g. offset hyperbolic shells), do NOT call `Solid.loft(wires, ruled=False)` directly (open ends / invalid solid); build curved faces first via `bd.Face.make_surface(wire)` then `bd.loft([faces[0], faces[-1]])`.
-Physics rules: positive volume, valid B-Rep topology, cut `voids` to avoid collisions, stair headroom >= 2.2m; upsert full element JSON with the same `id`."""
+Physics rules: positive volume, valid B-Rep topology, cut `voids` to avoid collisions, stairs must NOT intersect solid slabs/walkways (> 0.20 m³ — cut a matching stairwell void or keep stair runs clear of slabs), stair headroom >= 2.2m; upsert full element JSON with the same `id`."""
 
 
 class LLMBackend(Protocol):
@@ -139,9 +140,9 @@ class CliAgentBackend:
         self.model_name = f"{raw_cli}:{self.cli_model}" if self.cli_model else raw_cli
         self.timeout_sec = timeout_sec
 
-    def _build_command(self, combined_prompt: str) -> tuple[list[str], str | None]:
+    def _build_command(self, combined_prompt: str, effort: str = "low") -> tuple[list[str], str | None]:
         if self.cli_name == "agy":
-            cmd = [self.executable, "--disable-slash-commands", "--output-format", "text", "--effort", "low"]
+            cmd = [self.executable, "--disable-slash-commands", "--output-format", "text", "--effort", effort]
             if self.cli_model:
                 cmd.extend(["--model", self.cli_model])
             cmd.extend(["-p", combined_prompt])
@@ -163,11 +164,26 @@ class CliAgentBackend:
         return cmd, combined_prompt
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
+        is_repair = "Deterministic B-Rep Physics Verification FAILED" in user_prompt
+        effort = "medium" if is_repair else "low"
         combined = (
             "Do NOT call any tools or read/write files. Return ONLY a single valid JSON object.\n\n"
             f"{system_prompt}\n\n---\n\n{user_prompt}\n"
         )
-        cmd, stdin_txt = self._build_command(combined)
+        if self.cli_name == "agy" and len(combined) > 26000:
+            marker = "## Deterministic B-Rep Physics Verification FAILED"
+            idx = user_prompt.find(marker)
+            if idx != -1:
+                tail = user_prompt[idx:]
+                budget = max(2000, 25000 - len(system_prompt) - len(tail))
+                trimmed = user_prompt[:budget] + "\n...[context truncated for CLI limit]...\n\n" + tail
+            else:
+                trimmed = user_prompt[: max(4000, 25500 - len(system_prompt))]
+            combined = (
+                "Do NOT call any tools or read/write files. Return ONLY a single valid JSON object.\n\n"
+                f"{system_prompt}\n\n---\n\n{trimmed}\n"
+            )
+        cmd, stdin_txt = self._build_command(combined, effort=effort)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             try:
                 proc = subprocess.run(
@@ -311,8 +327,44 @@ def pack_selection_context(project_dir: Path, selected_ids: list[str] | None = N
     return ctx
 
 
-def build_edit_prompts(context: dict[str, Any], instruction: str, repair_feedback: str | None = None) -> tuple[str, str]:
-    parts = [f"## User Request\n{instruction.strip()}", "## Anchored Spatial Context (Z-up meters)\n" + json.dumps(context, ensure_ascii=False, indent=2)]
+def _format_failed_candidate(payload: dict[str, Any], repair_feedback: str, max_chars: int = 12000) -> str:
+    """Serialize previous failed JSON compactly, focusing on offending elements if over budget."""
+    compact = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    if len(compact) <= max_chars:
+        return compact
+    elems = payload.get("elements") if isinstance(payload.get("elements"), list) else payload.get("upsert_elements")
+    if isinstance(elems, list):
+        offending = [e for e in elems if isinstance(e, dict) and e.get("id") and str(e["id"]) in repair_feedback]
+        summary = [
+            {"id": e.get("id"), "kind": e.get("kind"), "category": e.get("category"), "level": e.get("level")}
+            for e in elems if isinstance(e, dict)
+        ]
+        focused = {
+            "note": "Previous candidate truncated to budget; full JSON of offending elements shown below.",
+            "offending_elements_full": offending[:8],
+            "all_candidate_element_ids": summary,
+        }
+        return json.dumps(focused, ensure_ascii=False, separators=(",", ":"))[:max_chars]
+    return compact[:max_chars]
+
+
+def build_edit_prompts(
+    context: dict[str, Any],
+    instruction: str,
+    repair_feedback: str | None = None,
+    previous_candidate: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    ctx_json = (
+        json.dumps(context, ensure_ascii=False, separators=(",", ":"))
+        if previous_candidate is not None
+        else json.dumps(context, ensure_ascii=False, indent=2)
+    )
+    parts = [f"## User Request\n{instruction.strip()}", "## Anchored Spatial Context (Z-up meters)\n" + ctx_json]
+    if previous_candidate is not None and repair_feedback:
+        parts.append(
+            "## Your Previous Candidate JSON (Fix the exact failing elements below and return the complete corrected JSON)\n"
+            + _format_failed_candidate(previous_candidate, repair_feedback)
+        )
     if repair_feedback:
         parts.append("## Deterministic B-Rep Physics Verification FAILED — Fix These Exact Issues\n" + repair_feedback + "\nReturn ONLY the corrected JSON.")
     return STUDIO_SYSTEM_PROMPT, "\n\n".join(parts)
@@ -570,6 +622,7 @@ class StudioController:
                 return {"status": "relay_prompt", "prompt": combined, "system_prompt": sys_p, "user_prompt": usr_p, "relay_file": relay_file, "selected_ids": active_sel}
 
             repair_feedback: str | None = None
+            last_payload: dict[str, Any] | None = None
             max_rounds = 1 if manual_json is not None else (1 + self.max_repairs)
             last_failures: list[str] = []
 
@@ -580,10 +633,11 @@ class StudioController:
                         payload = manual_json if isinstance(manual_json, dict) else extract_json_payload(manual_json)
                     else:
                         emit("generating" if attempt == 0 else "repairing", f"Generating via {self.backend.provider_name}..." if attempt == 0 else f"Auto-repairing physics ({attempt}/{self.max_repairs})...", attempt)
-                        sys_p, usr_p = build_edit_prompts(ctx, instruction, repair_feedback=repair_feedback)
+                        sys_p, usr_p = build_edit_prompts(ctx, instruction, repair_feedback=repair_feedback, previous_candidate=last_payload)
                         raw_text = self.backend.generate(sys_p, usr_p)
                         emit("verifying", "Verifying B-Rep physics...", attempt)
                         payload = extract_json_payload(raw_text)
+                    last_payload = payload
                     candidate_raw, candidate_model, gate, changes = self._evaluate_candidate(payload, before_raw, before_model)
                 except Exception as exc:
                     last_failures = [f"{type(exc).__name__}: {exc}"]
@@ -605,7 +659,7 @@ class StudioController:
             emit("failed", "Physical verification failed; previous model preserved.", max_rounds)
             res: dict[str, Any] = {"status": "needs_repair" if manual_json is not None else "failed", "committed": False, "attempts": max_rounds, "error": "; ".join(last_failures) or "Failed to generate a physically valid update.", "failures": last_failures}
             if manual_json is not None:
-                sys_p, usr_p = build_edit_prompts(ctx, instruction, repair_feedback=repair_feedback)
+                sys_p, usr_p = build_edit_prompts(ctx, instruction, repair_feedback=repair_feedback, previous_candidate=last_payload)
                 res["repair_prompt"] = f"{sys_p}\n\n---\n\n{usr_p}\n"
             return res
 

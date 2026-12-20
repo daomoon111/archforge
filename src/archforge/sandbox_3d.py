@@ -1496,6 +1496,7 @@ function renderVariantTabs() {
 function renderActiveVariant(preserveState = true) {
   const v = variants[activeVariantIdx];
   document.getElementById("project-title").textContent = variants.length > 1 ? "" : v.name;
+  if (v && v.name) document.title = v.name + " — archforge 3D 建筑沙盘";
 
   // Dispose previous geometries & per-mesh materials cleanly
   meshRecords.forEach((r) => {
