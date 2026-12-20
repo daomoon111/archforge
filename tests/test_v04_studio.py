@@ -1121,6 +1121,23 @@ def test_cli_agent_backend_allowlist_and_mock_subprocess(
     agy_backend.generate("SYS", "## Deterministic B-Rep Physics Verification FAILED\nCollision")
     assert "--effort" in captured[-1]["cmd"] and "medium" in captured[-1]["cmd"]
 
+    # Verify CLI timeout fails fast in 1 attempt instead of burning max_repairs retries
+    timeout_calls = 0
+
+    def _timeout_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        nonlocal timeout_calls
+        timeout_calls += 1
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=240)
+
+    monkeypatch.setattr("archforge.studio.subprocess.run", _timeout_run)
+    ctrl_to = StudioController(proj, backend=CliAgentBackend(cli_name="agy"), max_repairs=2)
+    res_to = ctrl_to.edit("Trigger timeout")
+    assert res_to["status"] == "failed"
+    assert res_to["attempts"] == 1
+    assert timeout_calls == 1
+    assert "timed out after 240s" in res_to["error"]
+    monkeypatch.setattr("archforge.studio.subprocess.run", _fake_run)
+
     # Verify claude disables tools and passes prompt via stdin
     claude_backend = CliAgentBackend(cli_name="claude")
     out_claude = claude_backend.generate("SYS", "USR")

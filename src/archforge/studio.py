@@ -55,13 +55,19 @@ class LLMBackend(Protocol):
     def generate(self, system_prompt: str, user_prompt: str) -> str: ...
 
 
+class BackendFatalError(RuntimeError):
+    """Non-retryable LLM transport/timeout/CLI execution error (fail fast, skip physics retries)."""
+
+
 def _post_json(url: str, body: dict[str, Any], headers: dict[str, str], timeout_sec: float, label: str) -> dict[str, Any]:
     req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json", **headers}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"{label} HTTP {exc.code}: {exc.read().decode('utf-8', errors='replace')[:400]}") from exc
+        raise BackendFatalError(f"{label} HTTP {exc.code}: {exc.read().decode('utf-8', errors='replace')[:400]}") from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise BackendFatalError(f"{label} connection error: {exc}") from exc
 
 
 class GeminiBackend:
@@ -115,7 +121,7 @@ class CliAgentBackend:
 
     provider_name = "cli"
 
-    def __init__(self, cli_name: str | None = None, model: str | None = None, timeout_sec: float = 120.0) -> None:
+    def __init__(self, cli_name: str | None = None, model: str | None = None, timeout_sec: float = 240.0) -> None:
         raw_cli = (cli_name or "").strip().lower()
         raw_model = (model or "").strip() or None
         if ":" in raw_cli and not raw_model:
@@ -199,14 +205,14 @@ class CliAgentBackend:
                     shell=False,
                 )
             except subprocess.TimeoutExpired as exc:
-                raise RuntimeError(f"Local CLI '{self.cli_name}' timed out after {int(self.timeout_sec)}s") from exc
+                raise BackendFatalError(f"Local CLI '{self.cli_name}' timed out after {int(self.timeout_sec)}s") from exc
         out = (proc.stdout or "").strip()
         if proc.returncode != 0:
             err = (proc.stderr or out or "").strip()[:320]
-            raise RuntimeError(f"Local CLI '{self.cli_name}' exited {proc.returncode}: {err}")
+            raise BackendFatalError(f"Local CLI '{self.cli_name}' exited {proc.returncode}: {err}")
         if not out:
             err = (proc.stderr or "").strip()[:320]
-            raise RuntimeError(f"Local CLI '{self.cli_name}' returned empty output{(': ' + err) if err else ''}")
+            raise BackendFatalError(f"Local CLI '{self.cli_name}' returned empty output{(': ' + err) if err else ''}")
         return out
 
 
@@ -639,6 +645,10 @@ class StudioController:
                         payload = extract_json_payload(raw_text)
                     last_payload = payload
                     candidate_raw, candidate_model, gate, changes = self._evaluate_candidate(payload, before_raw, before_model)
+                except BackendFatalError as exc:
+                    msg = str(exc)
+                    emit("failed", msg, attempt + 1)
+                    return {"status": "failed", "committed": False, "attempts": attempt + 1, "error": msg, "failures": [msg]}
                 except Exception as exc:
                     last_failures = [f"{type(exc).__name__}: {exc}"]
                     repair_feedback = "\n".join(last_failures)

@@ -96,13 +96,33 @@ _STUDIO_UI_SNIPPET = r"""<style>
   const cfgProv = $("studio-cfg-prov"), cfgCli = $("studio-cfg-cli"), cfgModel = $("studio-cfg-model"), cfgKey = $("studio-cfg-key"), cfgUrl = $("studio-cfg-url"), cfgNote = $("studio-cfg-note"), cfgSave = $("studio-cfg-save");
   const mcpJsonEl = $("studio-mcp-json"), copyMcpBtn = $("studio-copy-mcp"), toggleManualBtn = $("studio-toggle-manual");
   const manualBox = $("studio-manual-box"), manualJsonEl = $("studio-manual-json"), manualApplyBtn = $("studio-manual-apply"), manualErrEl = $("studio-manual-err");
-  let selectedIds = [], boxHelpers = [], busy = false, directConnected = false, mcpConfigText = "", cfgInitialized = false;
+  let selectedIds = [], boxHelpers = [], busy = false, directConnected = false, mcpConfigText = "", cfgInitialized = false, busyTimer = null, busyStart = 0, busyBaseMsg = "";
   const ALL_CLIS = ["agy", "claude", "gemini", "codex"];
   const fmtZ = (v) => Number.isFinite(v) ? String(Math.round(v * 100) / 100) : "?";
   const toast = (msg, kind) => { if (typeof showToast === "function") showToast(msg, kind === "err" ? "error" : (kind || "ok"), false); };
   const findRec = (id) => (typeof meshRecords !== "undefined" && Array.isArray(meshRecords)) ? meshRecords.find((r) => r && r.data && r.data.id === id) || null : null;
-  const setStatus = (msg, cls, showCancel) => { statusTxt.textContent = msg || "Ready"; statusEl.className = cls || ""; cancelQBtn.style.display = showCancel ? "inline" : "none"; };
-  const setBusy = (flag) => { busy = !!flag; sendBtn.disabled = undoBtn.disabled = manualApplyBtn.disabled = cfgSave.disabled = busy; };
+  function stopTimer() { if (busyTimer) { clearInterval(busyTimer); busyTimer = null; } }
+  function startTimer() {
+    stopTimer(); busyStart = Date.now();
+    busyTimer = setInterval(() => {
+      if (!busy) { stopTimer(); return; }
+      const sec = Math.max(1, Math.floor((Date.now() - busyStart) / 1000));
+      statusTxt.textContent = `${busyBaseMsg || "Working..."} (${sec}s)`;
+    }, 1000);
+  }
+  const setStatus = (msg, cls, showCancel) => {
+    const txt = msg || "Ready";
+    if (cls === "busy" && busy) {
+      busyBaseMsg = txt;
+      const sec = busyStart ? Math.floor((Date.now() - busyStart) / 1000) : 0;
+      statusTxt.textContent = sec > 0 ? `${txt} (${sec}s)` : txt;
+    } else { statusTxt.textContent = txt; }
+    statusEl.className = cls || ""; cancelQBtn.style.display = showCancel ? "inline" : "none";
+  };
+  const setBusy = (flag) => {
+    busy = !!flag; sendBtn.disabled = undoBtn.disabled = manualApplyBtn.disabled = cfgSave.disabled = busy;
+    if (busy) startTimer(); else stopTimer();
+  };
   const setManualErr = (text) => { manualErrEl.textContent = text || ""; manualErrEl.style.display = text ? "block" : "none"; };
   function clearHelpers() {
     for (const h of boxHelpers) {
