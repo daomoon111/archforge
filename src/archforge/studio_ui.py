@@ -14,6 +14,7 @@ _STUDIO_UI_SNIPPET = r"""<style>
 .st-pill button:hover{color:var(--err,#f87171)}
 .st-row{display:flex;gap:6px;align-items:center}
 #studio-input,.st-field{flex:1;min-width:0;background:var(--bg,#0f1115);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:8px;padding:7px 10px;font-size:12px;outline:none;box-sizing:border-box}
+select.st-field{padding:6px 8px;height:32px;line-height:1.2}
 #studio-input:focus,.st-field:focus{border-color:var(--accent,#e09f52)}
 .st-btn{background:var(--bg,#161920);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.18));border-radius:8px;padding:7px 11px;font-size:12px;cursor:pointer;white-space:nowrap}
 .st-btn.sm{padding:3px 8px;font-size:11px;border-radius:6px}
@@ -40,6 +41,7 @@ _STUDIO_UI_SNIPPET = r"""<style>
     <div class="st-tools">
       <button id="studio-cfg-btn" class="st-btn sm" type="button">Connect AI</button>
       <button id="studio-mcp-btn" class="st-btn sm" type="button">MCP</button>
+      <button id="studio-exp-btn" class="st-btn sm" type="button">Export</button>
     </div>
   </div>
   <div class="st-row">
@@ -86,13 +88,25 @@ _STUDIO_UI_SNIPPET = r"""<style>
       <div id="studio-manual-err"></div>
     </div>
   </div>
+  <div id="studio-exp" class="st-drawer">
+    <div class="st-row" style="justify-content:space-between;flex-wrap:wrap">
+      <span class="st-row">
+        <span class="st-hint">Download:</span>
+        <button id="studio-exp-html" class="st-btn sm pri" type="button">Offline 3D (.html)</button>
+        <button id="studio-exp-step" class="st-btn sm" type="button">CAD B-Rep (.step)</button>
+        <button id="studio-exp-glb" class="st-btn sm" type="button">Mesh (.glb)</button>
+      </span>
+      <button id="studio-clear-btn" class="st-btn sm" type="button" title="Clears canvas after saving an Undo snapshot">Clear Canvas</button>
+    </div>
+  </div>
 </div>
 <script>
 (function(){
   const $ = (id) => document.getElementById(id);
   const pillsEl = $("studio-pills"), inputEl = $("studio-input"), sendBtn = $("studio-send"), undoBtn = $("studio-undo");
   const statusEl = $("studio-status"), statusTxt = $("studio-status-txt"), provEl = $("studio-provider"), cancelQBtn = $("studio-cancel-q");
-  const cfgBtn = $("studio-cfg-btn"), mcpBtn = $("studio-mcp-btn"), cfgDrw = $("studio-cfg"), mcpDrw = $("studio-mcp");
+  const cfgBtn = $("studio-cfg-btn"), mcpBtn = $("studio-mcp-btn"), expBtn = $("studio-exp-btn"), cfgDrw = $("studio-cfg"), mcpDrw = $("studio-mcp"), expDrw = $("studio-exp");
+  const expHtmlBtn = $("studio-exp-html"), expStepBtn = $("studio-exp-step"), expGlbBtn = $("studio-exp-glb"), clearBtn = $("studio-clear-btn");
   const cfgProv = $("studio-cfg-prov"), cfgCli = $("studio-cfg-cli"), cfgModel = $("studio-cfg-model"), cfgKey = $("studio-cfg-key"), cfgUrl = $("studio-cfg-url"), cfgNote = $("studio-cfg-note"), cfgSave = $("studio-cfg-save");
   const mcpJsonEl = $("studio-mcp-json"), copyMcpBtn = $("studio-copy-mcp"), toggleManualBtn = $("studio-toggle-manual");
   const manualBox = $("studio-manual-box"), manualJsonEl = $("studio-manual-json"), manualApplyBtn = $("studio-manual-apply"), manualErrEl = $("studio-manual-err");
@@ -214,8 +228,23 @@ _STUDIO_UI_SNIPPET = r"""<style>
   function openDrawer(which) {
     const oCfg = which === "cfg" && !cfgDrw.classList.contains("open");
     const oMcp = which === "mcp" && !mcpDrw.classList.contains("open");
-    cfgDrw.classList.toggle("open", oCfg); mcpDrw.classList.toggle("open", oMcp);
-    cfgBtn.classList.toggle("active", oCfg); mcpBtn.classList.toggle("active", oMcp);
+    const oExp = which === "exp" && !expDrw.classList.contains("open");
+    cfgDrw.classList.toggle("open", oCfg); mcpDrw.classList.toggle("open", oMcp); expDrw.classList.toggle("open", oExp);
+    cfgBtn.classList.toggle("active", oCfg); mcpBtn.classList.toggle("active", oMcp); expBtn.classList.toggle("active", oExp);
+  }
+  async function downloadExport(fmt) {
+    if (busy) return;
+    setStatus(`Exporting ${fmt.toUpperCase()}...`, "busy", false);
+    try {
+      const r = await fetch(`/api/studio/export?format=${encodeURIComponent(fmt)}`);
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || `HTTP ${r.status}`); }
+      const blob = await r.blob();
+      const cd = r.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename="([^"]+)"/i);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = m ? m[1] : `archforge_model.${fmt}`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      setStatus(`Exported ${a.download}`, "ok", false); toast(`Exported ${a.download}`, "ok");
+    } catch (e) { setStatus(`Export failed: ${e.message}`, "err", false); toast(e.message, "err"); }
   }
   function formatFailures(res) {
     if (res.error && typeof res.error === "string" && res.error.trim()) return res.error.trim();
@@ -270,7 +299,17 @@ _STUDIO_UI_SNIPPET = r"""<style>
       } catch (_) {}
     });
   }
-  cfgBtn.onclick = () => openDrawer("cfg"); mcpBtn.onclick = () => openDrawer("mcp");
+  cfgBtn.onclick = () => openDrawer("cfg"); mcpBtn.onclick = () => openDrawer("mcp"); expBtn.onclick = () => openDrawer("exp");
+  expHtmlBtn.onclick = () => downloadExport("html"); expStepBtn.onclick = () => downloadExport("step"); expGlbBtn.onclick = () => downloadExport("glb");
+  clearBtn.onclick = async () => {
+    if (busy) return; setBusy(true);
+    try {
+      const res = await api("/api/studio/clear", {});
+      expDrw.classList.remove("open"); expBtn.classList.remove("active");
+      if (res.status === "cleared") { updateSelection([], false); setStatus("Canvas cleared (Undo to restore)", "ok", false); toast("Canvas cleared (Undo to restore)", "ok"); }
+      else { setStatus(res.message || "Canvas is already empty", "", false); toast(res.message || "Canvas is already empty", "info"); }
+    } catch (e) { setStatus(`Clear failed: ${e.message}`, "err", false); toast(e.message, "err"); } finally { setBusy(false); }
+  };
   cfgProv.onchange = syncCfgInputs; syncCfgInputs();
   cfgSave.onclick = async () => {
     if (busy) return; setBusy(true);

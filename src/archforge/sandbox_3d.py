@@ -527,8 +527,33 @@ class SandboxWatchServer:
                     self._send_json(200, watch_srv.studio_controller.get_selection())
                 elif path == "/api/studio/inbox" and watch_srv.studio_controller is not None:
                     self._send_json(200, watch_srv.studio_controller.get_pending_edit(include_context=False))
+                elif path == "/api/studio/export" and watch_srv.studio_controller is not None:
+                    self._handle_studio_export()
                 else:
                     self._handle_index()
+
+            def _handle_studio_export(self) -> None:
+                from urllib.parse import parse_qs, urlparse
+
+                ctrl = watch_srv.studio_controller
+                assert ctrl is not None
+                qs = parse_qs(urlparse(self.path).query)
+                fmt = (qs.get("format") or ["html"])[0]
+                try:
+                    data, content_type, filename = ctrl.export_bytes(fmt)
+                except ValueError as exc:
+                    self._send_json(400, {"status": "error", "error": str(exc)})
+                    return
+                except Exception as exc:
+                    self._send_json(500, {"status": "error", "error": f"{type(exc).__name__}: {exc}"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
 
             def do_POST(self) -> None:
                 path = self.path.split("?", 1)[0]
@@ -567,6 +592,12 @@ class SandboxWatchServer:
                         res = ctrl.undo()
                         if res.get("status") == "undone":
                             res["version"] = watch_srv.refresh_now(0)
+                        self._send_json(200, res)
+                    elif path == "/api/studio/clear":
+                        res = ctrl.clear_model()
+                        if res.get("status") == "cleared":
+                            res["version"] = watch_srv.refresh_now(0)
+                            watch_srv._broadcast("studio_status", {"stage": "idle", "message": "Canvas cleared (Undo to restore)", "attempt": 0})
                         self._send_json(200, res)
                     elif path == "/api/studio/config":
                         try:

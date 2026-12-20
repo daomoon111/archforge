@@ -1,4 +1,4 @@
-# archforge v0.3 — AI-Native Spatial Runtime Specification
+# archforge v0.4 — AI-Native Spatial Runtime & Studio Specification
 
 ## 1. Core Philosophy ("One Kernel, Multiple Lenses")
 
@@ -71,8 +71,25 @@ All commands return compact JSON to stdout:
 - `archforge preview --compare <gene_a.json> <gene_b.json> [--export-html <out.html>]`
 - `archforge export-glb --dir <path> [--gene <gene.json>] -o <out.glb>`
 - `archforge export-ifc --dir <path> -o <out.ifc>` *(optional frozen Revit bridge)*
+- `archforge studio --dir <path> [--port 8765] [--provider auto|gemini|openai|cli|relay] [--model <name>] [--max-repairs 2]`
+- `archforge mcp --dir <path>` *(zero-dependency JSON-RPC 2.0 stdio MCP server)*
 
-## 6. A/B Benchmark Arena (`arena/`)
+## 6. v0.4 Studio Mode, Physical Court Calibration & MCP (`studio.py`, `studio_ui.py`, `mcp_server.py`)
+
+- **Calibrated B-Rep Physical Court (`compiler.py`, `spatial_query.py`)**:
+  - Expanded `repeat` instances receive distinct `instance_id`s so sibling copies collide and occlude independently while composite sub-parts remain grouped.
+  - Interior ray origin checks (`tolerance=-1e-3`) return `0.0 m` clearance / `hit_distance_m=0.0` without false-triggering on flush floor surfaces.
+  - AABB broad-phase tolerance tightened to `1e-4 m` with `math.fsum` exact overlap aggregation (`total_overlap_volume_m3`), catching 2 mm thin overlaps.
+  - Stair headroom auto-sampling probes real tread top surfaces (`oz + (step_idx + 1) * riser`) with repeat transforms applied.
+- **Interactive 3D Studio Loop (`studio.py`, `studio_ui.py`, `sandbox_3d.py`)**:
+  - Clicking 3D parts highlights via non-invasive `THREE.BoxHelper`, syncs selection to `.archforge/studio_selection.json`, and packs selected source JSON, Z-up bboxes, neighbors, and compact `SCHEMA_CHEATSHEET`.
+  - Tiered incremental physics gate silently auto-repairs failures (passing the previous failed candidate JSON back to eliminate repair amnesia) up to `max_repairs` rounds; transport/CLI timeouts fail fast (`BackendFatalError`).
+  - Supports in-memory backend switching (`POST /api/studio/config`, zero disk key persistence) across `GeminiBackend`, `OpenAICompatibleBackend` (including keyless localhost Ollama), allowlisted `CliAgentBackend` (`agy`, `claude`, `gemini`, `codex`), and keyless MCP Companion Mode (`POST /api/studio/inbox`).
+  - Browser `Export` (`GET /api/studio/export?format=html|step|glb`) emits 100% pure offline HTML (zero Studio injection), ISO-10303-21 STEP, or GLB; `Clear` (`POST /api/studio/clear`) saves an atomic Undo snapshot before resetting the canvas.
+- **Stdlib MCP Server (`mcp_server.py`)**:
+  - 7 tools over NDJSON or `Content-Length` stdio framing with stdout strictly redirected during tool execution: `archforge_get_schema`, `archforge_get_selection`, `archforge_get_pending_edit`, `archforge_inspect`, `archforge_query_physics`, `archforge_apply_patch`, `archforge_undo`.
+
+## 7. A/B Benchmark Arena (`arena/`)
 
 - `python -m arena.prompt_gen`: emits isolated Group A (raw `build123d`) and Group B (`archforge`) prompts for all 6 tasks in `arena/tasks.json`.
 - `python -m arena.evaluate <task_id> <a|b> [submission]`: executes Group A in an external repo-isolated directory or Group B through `archforge`, computes metrics/collisions/sightlines/clearances, and captures 5-view white-clay snapshots.

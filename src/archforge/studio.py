@@ -673,6 +673,60 @@ class StudioController:
                 res["repair_prompt"] = f"{sys_p}\n\n---\n\n{usr_p}\n"
             return res
 
+    def clear_model(self) -> dict[str, Any]:
+        """Clear all elements to an empty canvas after saving an atomic Undo snapshot."""
+        with self._lock:
+            before_raw = load_raw_gene(self.project_dir)
+            if not (before_raw.get("elements") or []):
+                return {"status": "noop", "message": "Canvas is already empty"}
+            snap = _push_snapshot(self.project_dir, before_raw)
+            empty_raw = {
+                "name": self.project_dir.name or "Untitled Studio",
+                "description": "Empty architectural canvas",
+                "units": "m",
+                "params": {},
+                "levels": [{"id": "L1", "name": "Ground Floor", "elevation": 0.0, "floor_to_floor": 4.0}],
+                "elements": [],
+            }
+            _atomic_write_json(gene_path(self.project_dir), empty_raw)
+            self._selection = {"selected_ids": [], "updated_at": round(time.time(), 3), "details": []}
+            _atomic_write_json(self._selection_file(), self._selection)
+            self._resolve_inbox_locked(status="cleared")
+            self._state = {"busy": False, "stage": "idle", "message": "Canvas cleared (Undo to restore)", "attempt": 0}
+            return {"status": "cleared", "snapshot": snap.name}
+
+    def export_bytes(self, fmt: str) -> tuple[bytes, str, str]:
+        """Export current compiled model to offline pure HTML, lossless STEP B-Rep, or GLB."""
+        kind = (fmt or "html").strip().lower()
+        if kind not in ("html", "step", "glb"):
+            raise ValueError(f"Unsupported export format '{fmt}' (use html|step|glb)")
+        raw = load_raw_gene(self.project_dir)
+        gene = parse_design_gene(raw)
+        if not gene.elements:
+            raise ValueError("Canvas is empty — generate a model before exporting")
+        model = compile_gene(gene, base_dir=gene_path(self.project_dir).parent)
+        if not model.elements:
+            raise ValueError("Model compiled to 0 solid elements")
+        slug = re.sub(r"[^A-Za-z0-9_-]+", "_", (gene.name or "archforge_model").strip()).strip("_") or "archforge_model"
+        if kind == "html":
+            from .sandbox_3d import build_sandbox_html
+
+            html, _ = build_sandbox_html(model)
+            return html.encode("utf-8"), "text/html; charset=utf-8", f"{slug}.html"
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            out_path = Path(td) / f"{slug}.{kind}"
+            if kind == "glb":
+                from .export_glb import export_glb
+
+                export_glb(model=model, out_path=out_path)
+                return out_path.read_bytes(), "model/gltf-binary", f"{slug}.glb"
+            import build123d as bd
+
+            shapes = [e.shape for e in model.elements if e.visible]
+            comp = bd.Compound(children=shapes) if len(shapes) > 1 else shapes[0]
+            bd.export_step(comp, str(out_path))
+            return out_path.read_bytes(), "application/step", f"{slug}.step"
+
     def undo(self) -> dict[str, Any]:
         with self._lock:
             res = undo_last(self.project_dir)

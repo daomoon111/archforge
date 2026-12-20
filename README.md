@@ -8,7 +8,7 @@
 
 ![T03 Vaulted Arcade Hall — Raw build123d vs archforge v0.3](showcase/assets/T03_compare_banner.png)
 
-> **Status (`v0.3`):** Experimental runtime & benchmark release. Core primitives are **frozen** pending real external user feedback and Benchmark v2 challenge briefs (see [Try to Break It](#try-to-break-it-benchmark-v2)).
+> **Status (`v0.4` Studio Preview on `feat/v04-studio`):** Adds interactive **Studio Mode** (3D click-to-anchor + natural language + silent B-Rep self-repair + browser Export/Clear/Undo), zero-key **Local CLI** (`agy` / `claude` / `gemini` / `codex`) & in-memory API/Ollama support, plus a pure-stdlib **stdio MCP Server** (7 tools) for external AI agents. Core `v0.3` primitives and double-blind benchmarks remain preserved and regression-tested.
 
 ---
 
@@ -80,6 +80,33 @@ pip install pytest
 pytest
 ```
 
+### Launch v0.4 Studio Mode (Interactive 3D Co-Creation)
+
+Click any 3D part in the browser (golden `BoxHelper` anchor, `Shift` multi-select), describe your change in natural language, and let the deterministic OpenCASCADE B-Rep physical court silently validate & auto-repair collisions or headroom violations before live hot-reloading the viewport:
+
+```bash
+# Launch interactive Studio (auto-initializes empty projects)
+# Auto-connects: GEMINI_API_KEY -> OPENAI_API_KEY / local Ollama -> Local CLI (agy/claude/gemini/codex) -> MCP Companion
+archforge studio --dir ./my_studio_project --port 8765
+
+# Or pin a specific backend explicitly
+archforge studio --dir ./my_studio_project --provider cli --model agy
+archforge studio --dir ./my_studio_project --provider openai --model qwen2.5-coder
+```
+
+Inside the browser dock (`http://127.0.0.1:8765/`):
+- **Connect AI**: switch in-memory between allowlisted Local CLIs (`agy`, `claude`, `gemini`, `codex` — zero API key), Gemini API, OpenAI-compatible / localhost Ollama, or keyless MCP mode (keys are never written to disk).
+- **MCP**: copy ready-to-paste `mcpServers` JSON for Claude Code / Cursor / Antigravity, or queue 3D-anchored edits straight to `.archforge/studio_inbox.json`.
+- **Export & Clear**: download a 100% pure offline 3D `.html` sandbox, lossless CAD `.step` B-Rep, or `.glb` mesh directly from the browser, or clear the canvas safely (auto-saves an `Undo` snapshot).
+
+### Run as a Zero-Dependency MCP Server
+
+```bash
+archforge mcp --dir ./my_studio_project
+```
+
+Exposes 7 pure-stdlib JSON-RPC 2.0 stdio tools (supports both NDJSON and `Content-Length` framing): `archforge_get_schema`, `archforge_get_selection`, `archforge_get_pending_edit`, `archforge_inspect`, `archforge_query_physics`, `archforge_apply_patch`, and `archforge_undo`.
+
 ### Compile, query, preview, and snapshot a Design Gene
 
 ```bash
@@ -121,8 +148,11 @@ src/archforge/
   escape_hatch.py    # Sandboxed persistent subprocess runner for custom_b123d nodes
   spatial_query.py   # Deterministic sightline, headroom/stair clearance, & overlap checks
   headless_render.py # Headless Chrome WebGL 5-view snapshot capture
-  sandbox_3d.py      # Self-contained Three.js viewer (--watch / --compare / 1.7m walkthrough)
-  cli.py             # Typer CLI entrypoints
+  sandbox_3d.py      # Self-contained Three.js viewer (--watch / --compare / 1.7m walkthrough / Studio HTTP+SSE)
+  studio.py          # v0.4 Studio core: selection grounding, silent B-Rep self-repair, API/Ollama/Local CLI backends
+  studio_ui.py       # Lightweight zero-dependency Studio dock injection (excluded from offline HTML exports)
+  mcp_server.py      # Pure-stdlib JSON-RPC 2.0 stdio MCP server (7 tools)
+  cli.py             # Typer CLI entrypoints (`studio`, `mcp`, `preview`, `query`, `snapshot`, `export-*`)
 arena/
   tasks.json         # 6 orthogonal architectural benchmark specs & spatial ground-truth queries
   raw_runner.py      # Physically isolated Group A executor (blocks archforge imports)

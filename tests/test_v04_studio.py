@@ -1162,3 +1162,57 @@ def test_cli_agent_backend_allowlist_and_mock_subprocess(
         assert st_ok["direct_connected"] is True
     finally:
         srv.shutdown()
+
+
+def test_studio_export_html_step_glb_and_clear_undo(tmp_path: Path) -> None:
+    """14. Browser /api/studio/export returns pure HTML, valid STEP, and GLB; /api/studio/clear saves Undo snapshot."""
+    import urllib.error
+
+    proj = tmp_path / "export_clear_proj"
+    gpath = _write_project(
+        proj,
+        _gene_dict([_rect_box("pav_core", cx=0.0, cy=0.0, width=3.0, depth=2.5, height=3.2)], name="Export Demo"),
+    )
+    ctrl = StudioController(proj, backend=RelayBackend())
+    srv = SandboxWatchServer([gpath], port=0, debounce_sec=0.05, poll_interval_sec=0.02, studio_controller=ctrl)
+    srv.start_background()
+    try:
+        # 1. Offline pure HTML export (zero Studio contamination)
+        with urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/api/studio/export?format=html", timeout=15) as resp:
+            assert resp.status == 200
+            assert "attachment;" in (resp.headers.get("Content-Disposition") or "")
+            html_txt = resp.read().decode("utf-8")
+        for forbidden in ("/api/studio/", "studio-dock", "studio_mode", "__STUDIO_INJECT__", "Connect AI"):
+            assert forbidden not in html_txt
+
+        # 2. Lossless ISO-10303-21 STEP B-Rep CAD export
+        with urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/api/studio/export?format=step", timeout=15) as resp:
+            assert resp.status == 200
+            step_bytes = resp.read()
+        assert step_bytes.startswith(b"ISO-10303-21;")
+        assert b"END-ISO-10303-21;" in step_bytes
+
+        # 3. Universal glTF 2.0 binary (.glb) export
+        with urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/api/studio/export?format=glb", timeout=15) as resp:
+            assert resp.status == 200
+            glb_bytes = resp.read()
+        assert glb_bytes[:4] == b"glTF"
+
+        # 4. Clear canvas -> empties model cleanly & saves Undo snapshot
+        code_clr, clr_res = _http_json(srv.port, "POST", "/api/studio/clear", {})
+        assert code_clr == 200
+        assert clr_res["status"] == "cleared"
+        assert load_raw_gene(proj)["elements"] == []
+
+        # Exporting empty canvas returns HTTP 400
+        with pytest.raises(urllib.error.HTTPError) as exc_empty:
+            urllib.request.urlopen(f"http://127.0.0.1:{srv.port}/api/studio/export?format=step", timeout=10)
+        assert exc_empty.value.code == 400
+
+        # 5. Undo restores the cleared model cleanly
+        code_undo, undo_res = _http_json(srv.port, "POST", "/api/studio/undo", {})
+        assert code_undo == 200
+        assert undo_res["status"] == "undone"
+        assert [e["id"] for e in load_raw_gene(proj)["elements"]] == ["pav_core"]
+    finally:
+        srv.shutdown()
