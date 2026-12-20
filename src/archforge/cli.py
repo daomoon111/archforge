@@ -326,5 +326,52 @@ def cmd_snapshot(
     except Exception as exc:
         _fail(str(exc))
 
+@app.command("studio")
+def cmd_studio(
+    project_dir: Path = typer.Option(Path("."), "--dir", "-d", help="Project directory (auto-initializes if empty)"),
+    port: int = typer.Option(8765, "--port", help="Local HTTP server port"),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help="Override LLM model name"),
+    provider: Literal["auto", "gemini", "openai", "relay"] = typer.Option(
+        "auto", "--provider", help="LLM provider: auto (Gemini -> OpenAI/Ollama -> Relay), gemini, openai, or relay"
+    ),
+    max_repairs: int = typer.Option(2, "--max-repairs", help="Maximum silent B-Rep self-repair rounds"),
+    relay_dir: Optional[Path] = typer.Option(
+        None, "--relay-dir", help="Optional directory to write studio_prompt.md in relay mode"
+    ),
+) -> None:
+    """Launch v0.4 Studio Mode: interactive 3D picking + natural language + silent B-Rep self-repair."""
+    try:
+        from .sandbox_3d import serve_studio
+        from .studio import StudioController, auto_select_backend
+
+        backend = auto_select_backend(provider=provider, model=model)
+        controller = StudioController(
+            project_dir=project_dir,
+            backend=backend,
+            max_repairs=max_repairs,
+            relay_dir=relay_dir,
+        )
+        serve_studio(gene_file=gene_path(project_dir), controller=controller, port=port)
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        _fail(str(exc))
+
+
+@app.command("mcp")
+def cmd_mcp(
+    project_dir: Path = typer.Option(Path("."), "--dir", "-d", help="Project directory for MCP tools"),
+) -> None:
+    """Run zero-dependency JSON-RPC 2.0 stdio MCP server for external AI hosts."""
+    try:
+        from .mcp_server import run_stdio_server
+
+        run_stdio_server(project_dir=project_dir)
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        _fail(str(exc))
+
+
 if __name__ == "__main__":
     app()

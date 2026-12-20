@@ -195,10 +195,21 @@ def _build_variant_payload(
     }
 
 
+def _load_studio_ui_snippet() -> str:
+    """Load optional Studio Mode lightweight UI/JS snippet (only used when studio_mode=True)."""
+    try:
+        from .studio_ui import render_studio_ui_snippet
+
+        return render_studio_ui_snippet()
+    except ImportError:
+        return ""
+
+
 def _render_html_from_variants(
     variants: list[dict[str, Any]],
     watch_mode: bool = False,
     version: int = 1,
+    studio_mode: bool = False,
 ) -> tuple[str, dict[str, Any]]:
     if not variants:
         raise ValueError("At least one compiled variant is required to build sandbox HTML")
@@ -216,6 +227,8 @@ def _render_html_from_variants(
         "watch_mode": watch_mode,
         "version": version,
     }
+    if studio_mode:
+        scene_payload["studio_mode"] = True
 
     three_js, orbit_js = _load_three_bundle()
     payload_json = json.dumps(scene_payload, ensure_ascii=False, separators=(",", ":")).replace(
@@ -227,10 +240,12 @@ def _render_html_from_variants(
         if len(variants) > 1
         else primary["name"]
     )
+    studio_inject = _load_studio_ui_snippet() if studio_mode else ""
     html = _HTML_TEMPLATE.replace("__THREE_JS__", three_js)
     html = html.replace("__ORBIT_JS__", orbit_js)
     html = html.replace("__SCENE_DATA__", payload_json)
     html = html.replace("__TITLE__", title)
+    html = html.replace("<!-- __STUDIO_INJECT__ -->", studio_inject)
 
     total_meshes = sum(v["metrics"]["mesh_count"] for v in variants)
     total_tris = sum(v["metrics"]["triangle_count"] for v in variants)
@@ -340,7 +355,7 @@ def _file_digest(path: Path) -> tuple[int, str]:
 def _compile_gene_file(path: Path, label: str | None = None, tolerance: float = 0.06) -> dict[str, Any]:
     raw = json.loads(path.read_text(encoding="utf-8"))
     gene = parse_design_gene(raw)
-    model = compile_gene(gene)
+    model = compile_gene(gene, base_dir=path.parent)
     return _build_variant_payload(model, label=label, tolerance=tolerance)
 
 
@@ -355,6 +370,7 @@ class SandboxWatchServer:
         debounce_sec: float = 0.25,
         poll_interval_sec: float = 0.05,
         tolerance: float = 0.06,
+        studio_controller: Any | None = None,
     ) -> None:
         if not gene_paths:
             raise ValueError("SandboxWatchServer requires at least one design gene JSON file")
@@ -363,6 +379,7 @@ class SandboxWatchServer:
         self.debounce_sec = debounce_sec
         self.poll_interval_sec = poll_interval_sec
         self.tolerance = tolerance
+        self.studio_controller = studio_controller
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -396,6 +413,28 @@ class SandboxWatchServer:
                 q.put_nowait((event_name, payload))
             except queue.Full:
                 pass
+
+    def refresh_now(self, idx: int = 0) -> int:
+        """Immediately recompile and broadcast a modified gene file (avoids watcher debounce lag)."""
+        gp = self.gene_paths[idx]
+        variant = _compile_gene_file(gp, label=self._label_for(idx), tolerance=self.tolerance)
+        digest = _file_digest(gp)
+        with self._lock:
+            self._file_states[idx] = digest
+            self.variants[idx] = variant
+            self.version += 1
+            self.last_error = None
+            ver = self.version
+            variants_snapshot = list(self.variants)
+        self._broadcast(
+            "model_update",
+            {
+                "version": ver,
+                "updated_index": idx,
+                "variants": variants_snapshot,
+            },
+        )
+        return ver
 
     def _watch_loop(self) -> None:
         pending_indices: set[int] = set()
@@ -459,21 +498,88 @@ class SandboxWatchServer:
         class _WatchHandler(http.server.BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
 
+            def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+                encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(encoded)))
+                self.end_headers()
+                self.wfile.write(encoded)
+
+            def _read_json_body(self) -> dict[str, Any]:
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if length <= 0:
+                    return {}
+                raw_bytes = self.rfile.read(min(length, 2_000_000))
+                parsed = json.loads(raw_bytes.decode("utf-8"))
+                return parsed if isinstance(parsed, dict) else {}
+
             def do_GET(self) -> None:
                 path = self.path.split("?", 1)[0]
                 if path == "/events":
                     self._handle_sse()
                 elif path == "/api/state":
                     self._handle_state()
+                elif path == "/api/studio/status" and watch_srv.studio_controller is not None:
+                    self._send_json(200, watch_srv.studio_controller.status())
+                elif path == "/api/studio/selection" and watch_srv.studio_controller is not None:
+                    self._send_json(200, watch_srv.studio_controller.get_selection())
                 else:
                     self._handle_index()
+
+            def do_POST(self) -> None:
+                path = self.path.split("?", 1)[0]
+                ctrl = watch_srv.studio_controller
+                if ctrl is None:
+                    self._send_json(404, {"status": "error", "error": "Studio Mode is not enabled"})
+                    return
+                try:
+                    body = self._read_json_body()
+                except Exception as exc:
+                    self._send_json(400, {"status": "error", "error": f"Invalid JSON body: {exc}"})
+                    return
+
+                try:
+                    if path == "/api/studio/selection":
+                        sel = body.get("selected_ids") or []
+                        res = ctrl.set_selection(sel if isinstance(sel, list) else [])
+                        self._send_json(200, {"status": "ok", **res})
+                    elif path == "/api/studio/edit":
+                        instr = str(body.get("instruction") or "").strip()
+                        manual_json = body.get("manual_json")
+                        if not instr and manual_json is None:
+                            self._send_json(400, {"status": "error", "error": "instruction is required"})
+                            return
+                        sel = body.get("selected_ids")
+                        res = ctrl.edit(
+                            instruction=instr or "Apply provided JSON patch",
+                            selected_ids=sel if isinstance(sel, list) else None,
+                            manual_json=manual_json,
+                            status_cb=lambda ev: watch_srv._broadcast("studio_status", ev),
+                        )
+                        if res.get("committed"):
+                            res["version"] = watch_srv.refresh_now(0)
+                        self._send_json(200, res)
+                    elif path == "/api/studio/undo":
+                        res = ctrl.undo()
+                        if res.get("status") == "undone":
+                            res["version"] = watch_srv.refresh_now(0)
+                        self._send_json(200, res)
+                    else:
+                        self._send_json(404, {"status": "error", "error": f"Unknown endpoint: {path}"})
+                except Exception as exc:
+                    self._send_json(500, {"status": "error", "error": f"{type(exc).__name__}: {exc}"})
 
             def _handle_index(self) -> None:
                 with watch_srv._lock:
                     variants_snapshot = list(watch_srv.variants)
                     ver = watch_srv.version
                 html, _ = _render_html_from_variants(
-                    variants_snapshot, watch_mode=True, version=ver
+                    variants_snapshot,
+                    watch_mode=True,
+                    version=ver,
+                    studio_mode=(watch_srv.studio_controller is not None),
                 )
                 encoded = html.encode("utf-8")
                 self.send_response(200)
@@ -587,6 +693,24 @@ def serve_sandbox_watch(
         port=port,
         debounce_sec=debounce_sec,
         tolerance=tolerance,
+    )
+    srv.serve_forever()
+
+
+def serve_studio(
+    gene_file: Path,
+    controller: Any,
+    port: int = 8765,
+    debounce_sec: float = 0.25,
+    tolerance: float = 0.06,
+) -> None:
+    """CLI entrypoint for `archforge studio`."""
+    srv = SandboxWatchServer(
+        gene_paths=[gene_file],
+        port=port,
+        debounce_sec=debounce_sec,
+        tolerance=tolerance,
+        studio_controller=controller,
     )
     srv.serve_forever()
 
@@ -1746,11 +1870,13 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     const rec = meshRecords.find((r) => r.mesh === hits[0].object);
     if (rec) {
       selectRecord(rec);
-      showPickCapsule(rec);
+      const pickEv = new CustomEvent("archforge:pick", { detail: { rec, shiftKey: Boolean(e.shiftKey) }, cancelable: true });
+      if (window.dispatchEvent(pickEv)) showPickCapsule(rec);
       return;
     }
   }
   hidePickCapsule();
+  window.dispatchEvent(new CustomEvent("archforge:pick", { detail: { rec: null, shiftKey: Boolean(e.shiftKey) }, cancelable: true }));
 });
 
 // Camera Presets with Smooth Lerp (initialized once from primary variant)
@@ -1788,7 +1914,8 @@ if (initPresets.length > 0) {
 // Initial Render
 renderActiveVariant(false);
 
-// Live SSE Hot-Reload Client (`archforge preview --watch`)
+// Live SSE Hot-Reload Client (`archforge preview --watch` / `archforge studio`)
+let liveEventSource = null;
 if (SCENE_DATA.watch_mode) {
   const badge = document.getElementById("live-badge");
   const badgeTxt = document.getElementById("live-badge-txt");
@@ -1796,6 +1923,8 @@ if (SCENE_DATA.watch_mode) {
   badgeTxt.textContent = `LIVE v${SCENE_DATA.version || 1}`;
 
   const es = new EventSource("/events");
+  liveEventSource = es;
+  window.__archforge_sse = es;
   es.addEventListener("connected", (ev) => {
     try {
       const d = JSON.parse(ev.data);
@@ -1806,12 +1935,14 @@ if (SCENE_DATA.watch_mode) {
   es.addEventListener("model_update", (ev) => {
     try {
       const d = JSON.parse(ev.data);
+      const prevCount = (variants[activeVariantIdx] && variants[activeVariantIdx].meshes || []).length;
       variants = d.variants;
       if (activeVariantIdx >= variants.length) activeVariantIdx = 0;
       renderActiveVariant(true);
       badge.classList.remove("error");
       badgeTxt.textContent = `LIVE v${d.version}`;
       showToast(`模型已热更新 (v${d.version})`, "ok", false);
+      window.dispatchEvent(new CustomEvent("archforge:model_update", { detail: { ...d, prevMeshCount: prevCount } }));
     } catch (err) {
       showToast("前端更新解析失败: " + err.message, "error", true);
     }
@@ -1869,7 +2000,7 @@ window.__archforge_render_view = function(opts) {
 
   if (opts.hideUI !== false) {
     document.querySelectorAll(
-      ".topbar, .bottombar, .panel, .panel-reopen, #topbar, #bottombar, #left-panel, #right-panel, #reopen-left, #reopen-right, #compare-capsule, #pick-capsule, #walk-bar, #toast-box"
+      ".topbar, .bottombar, .panel, .panel-reopen, #topbar, #bottombar, #left-panel, #right-panel, #reopen-left, #reopen-right, #compare-capsule, #pick-capsule, #walk-bar, #toast-box, .studio-ui"
     ).forEach((el) => {
       el.style.display = "none";
     });
@@ -1917,6 +2048,7 @@ function animate() {
 }
 animate();
 </script>
+<!-- __STUDIO_INJECT__ -->
 </body>
 </html>
 """
