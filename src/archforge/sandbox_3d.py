@@ -525,6 +525,8 @@ class SandboxWatchServer:
                     self._send_json(200, watch_srv.studio_controller.status())
                 elif path == "/api/studio/selection" and watch_srv.studio_controller is not None:
                     self._send_json(200, watch_srv.studio_controller.get_selection())
+                elif path == "/api/studio/inbox" and watch_srv.studio_controller is not None:
+                    self._send_json(200, watch_srv.studio_controller.get_pending_edit(include_context=False))
                 else:
                     self._handle_index()
 
@@ -565,6 +567,35 @@ class SandboxWatchServer:
                         res = ctrl.undo()
                         if res.get("status") == "undone":
                             res["version"] = watch_srv.refresh_now(0)
+                        self._send_json(200, res)
+                    elif path == "/api/studio/config":
+                        try:
+                            res = ctrl.configure_backend(
+                                provider=str(body.get("provider") or ""),
+                                api_key=body.get("api_key"),
+                                base_url=body.get("base_url"),
+                                model=body.get("model"),
+                            )
+                        except ValueError as exc:
+                            self._send_json(400, {"status": "error", "error": str(exc)})
+                            return
+                        watch_srv._broadcast("studio_status", {"stage": res.get("stage", "idle"), "message": res.get("message", "Ready"), "attempt": 0})
+                        self._send_json(200, res)
+                    elif path == "/api/studio/inbox":
+                        instr = str(body.get("instruction") or "").strip()
+                        if not instr:
+                            self._send_json(400, {"status": "error", "error": "instruction is required"})
+                            return
+                        sel = body.get("selected_ids")
+                        res = ctrl.queue_pending_edit(
+                            instruction=instr,
+                            selected_ids=sel if isinstance(sel, list) else None,
+                        )
+                        watch_srv._broadcast("studio_status", {"stage": "queued", "message": "Queued for MCP Agent", "attempt": 0})
+                        self._send_json(200, res)
+                    elif path == "/api/studio/inbox/clear":
+                        res = ctrl.clear_pending_edit()
+                        watch_srv._broadcast("studio_status", {"stage": "idle", "message": "Ready", "attempt": 0})
                         self._send_json(200, res)
                     else:
                         self._send_json(404, {"status": "error", "error": f"Unknown endpoint: {path}"})

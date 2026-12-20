@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import copy, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
+import copy, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
@@ -12,21 +12,37 @@ from .spatial_query import run_spatial_queries
 from .state import _apply_patch_to_raw, _atomic_write_json, _push_snapshot, gene_path, history_dir, init_project, load_raw_gene, undo_last
 
 SELECTION_REL_PATH = ".archforge/studio_selection.json"
+INBOX_REL_PATH = ".archforge/studio_inbox.json"
 DELTA_OVERLAP_HARD_LIMIT = 0.02
 TOUCHED_PAIR_HARD_LIMIT = 0.05
 TOTAL_OVERLAP_HARD_LIMIT = 0.12
 STAIR_CLEARANCE_MIN_M = 2.2
 
-STUDIO_SYSTEM_PROMPT = """You are the AI architectural geometry engine inside archforge Studio (Z-up meters, units="m").
+SCHEMA_CHEATSHEET = """Compact DesignGene / PatchSpec Schema (Z-up meters, units="m"):
+- Full DesignGene (empty project): {"name":"...","description":"...","units":"m","params":{},"levels":[{"id":"L1","name":"Ground","elevation":0.0,"floor_to_floor":4.0}],"elements":[...]}
+- Minimal PatchSpec (existing project): {"description":"...","set_meta":{},"set_params":{},"upsert_levels":[],"remove_levels":[],"upsert_elements":[],"remove_elements":[]}
+- Every element: {"id":"unique_id","kind":"...","category":"slab|wall|column|arcade|stair|roof|skylight|curtain_wall|railing|monument|mass|figure|site","level":"L1","material":"warm_stone|travertine|dark_wood|oak_wood|concrete|plaster|dark_steel|bronze|glass|marble|figure_accent|site_contour|water", ...}
+- Optional `repeat` on any element: {"kind":"linear","count":4,"step":[3,0,0]} | {"kind":"grid","xs":[-3,3],"ys":[-3,3],"zs":[0]} | {"kind":"polar","count":6,"center_xy":[0,0],"start_angle_deg":0}
+- `profile` (ProfileSpec): {"kind":"rectangle","center":[x,y],"width":w,"depth":d,"rotation_deg":0} | {"kind":"rounded_rectangle","center":[x,y],"width":w,"depth":d,"corner_radius":r} | {"kind":"circle","center":[x,y],"radius":r} | {"kind":"polygon"|"spline","points":[[x,y],...]}
+- `voids` items (VoidSpec): {"kind":"box","center":[x,y,z],"size":[sx,sy,sz]} | {"kind":"cylinder","center_xy":[x,y],"z_base":z,"height":h,"radius":r} | {"kind":"extrude","profile":{...},"z_base":z,"height":h} | {"kind":"arch_opening","center_xy":[x,y],"z_base":z,"width":w,"spring_height":sh,"arch_rise":ar,"depth":d,"rotation_deg":0}
+- Element kinds & required fields:
+  * `extrude`: profile, z_base, height, voids?
+  * `loft`: sections:[{"z":z,"profile":{...},"scale":1,"offset_xy":[0,0],"twist_deg":0},...], ruled?, voids?
+  * `sweep`: profile, path_points:[[x,y,z],...], smooth?
+  * `stair`: style:"straight"|"dogleg"|"spiral"|"grand_split", origin:[x,y,z], direction_deg, total_rise, width, tread_depth, target_riser
+  * `helical_stair`: center_xy:[x,y], z_base, total_rise, inner_radius, outer_radius, start_angle_deg, total_angle_deg
+  * `cantilever_stair`: origin:[x,y,z], direction_deg, total_rise, width, tread_depth, support_mode:"central_spine"|"wall_embedded"
+  * `balustrade`: points:[[x,y],...], z_base, height, style:"modern"|"classical"|"parapet", post_spacing, thickness, closed?
+  * `light_screen`: mount:"linear"|"curved"|"canopy", pattern:"vertical_louvers"|"angled_louvers"|"diamond_lattice"|"gradient_perforated", start/end or center_xy/span_x/span_y, z_base, height, spacing
+  * `arcade` / `pointed_arcade`: start:[x,y], end:[x,y], z_base, column_height, arch_rise, wall_thickness, pier_width
+  * `ribbed_vault`: center_xy:[x,y], span_x, span_y, z_base, rise, bay_count_x, bay_count_y
+  * `ribbed_skylight`: center_xy:[x,y], span_x, span_y, z_base, arch_rise, rib_count
+  * `scale_figure`: position:[x,y,z], yaw_deg, height (1.75)
+  * `custom_b123d`: code (or code_file) defining `def build(params, bd): ...` returning a closed Solid/Compound (only `import math`; no os/open/dunders), params:{}"""
+
+STUDIO_SYSTEM_PROMPT = f"""You are the AI architectural geometry engine inside archforge Studio (Z-up meters, units="m").
 Return ONLY a single valid JSON object (no prose outside JSON).
-- EMPTY project (0 elements) -> return full DesignGene JSON:
-  {"name":"...","description":"...","units":"m","params":{},"levels":[{"id":"L1","name":"Ground","elevation":0.0,"floor_to_floor":4.0}],"elements":[...]}
-- EXISTING project -> return minimal PatchSpec JSON:
-  {"description":"...","set_meta":{},"set_params":{},"upsert_levels":[],"remove_levels":[],"upsert_elements":[],"remove_elements":[]}
-Categories: slab|wall|column|arcade|stair|roof|skylight|curtain_wall|railing|monument|mass|figure|site.
-Materials: warm_stone|travertine|dark_wood|oak_wood|concrete|plaster|dark_steel|bronze|glass|marble|figure_accent|site_contour|water.
-Kinds: extrude, loft, sweep, floor_slicer, ribbed_skylight, arcade, pointed_arcade, ribbed_vault, stair, helical_stair, cantilever_stair, balustrade, light_screen, terraced_mass, skybridge, site_base, scale_figure, custom_b123d (optional universal `repeat`: linear/grid/polar).
-Escape hatch (`custom_b123d`): define `def build(params, bd): ...` returning a valid closed Solid/Compound (only `import math` allowed; no os/open/dunders).
+{SCHEMA_CHEATSHEET}
 Non-planar closed spline tip (Roger Maitland / gumyr): when lofting non-planar closed spline Wires (e.g. offset hyperbolic shells), do NOT call `Solid.loft(wires, ruled=False)` directly (open ends / invalid solid); build curved faces first via `bd.Face.make_surface(wire)` then `bd.loft([faces[0], faces[-1]])`.
 Physics rules: positive volume, valid B-Rep topology, cut `voids` to avoid collisions, stair headroom >= 2.2m; upsert full element JSON with the same `id`."""
 
@@ -241,6 +257,18 @@ def evaluate_physics_gate(before_model: CompiledModel | None, after_model: Compi
     }
 
 
+def build_mcp_config(project_dir: Path) -> dict[str, Any]:
+    """Build ready-to-paste MCP server config for Claude Code / Cursor / Antigravity."""
+    return {
+        "mcpServers": {
+            "archforge": {
+                "command": sys.executable,
+                "args": ["-m", "archforge.cli", "mcp", "--dir", str(Path(project_dir).resolve())],
+            }
+        }
+    }
+
+
 def _is_full_gene_payload(payload: dict[str, Any]) -> bool:
     patch_keys = {"upsert_elements", "remove_elements", "set_params", "upsert_levels", "remove_levels", "set_meta"}
     return isinstance(payload.get("elements"), list) and not (patch_keys & set(payload.keys()))
@@ -261,6 +289,7 @@ class StudioController:
         self._selection: dict[str, Any] = self._load_selection_file()
 
     def _selection_file(self) -> Path: return self.project_dir / SELECTION_REL_PATH
+    def _inbox_file(self) -> Path: return self.project_dir / INBOX_REL_PATH
 
     def _load_selection_file(self) -> dict[str, Any]:
         p = self._selection_file()
@@ -271,6 +300,29 @@ class StudioController:
         except Exception:
             pass
         return {"selected_ids": [], "updated_at": 0.0, "details": []}
+
+    def _load_inbox_file(self) -> dict[str, Any] | None:
+        p = self._inbox_file()
+        try:
+            data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+            if isinstance(data, dict) and data.get("status") == "pending" and data.get("instruction"):
+                return data
+        except Exception:
+            pass
+        return None
+
+    def _resolve_inbox_locked(self, status: str = "resolved") -> None:
+        p = self._inbox_file()
+        if not p.exists():
+            return
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("status") == "pending":
+                data["status"] = status
+                data["resolved_at"] = round(time.time(), 3)
+                _atomic_write_json(p, data)
+        except Exception:
+            pass
 
     def set_selection(self, selected_ids: list[str]) -> dict[str, Any]:
         clean = list(dict.fromkeys(str(s).strip() for s in selected_ids if str(s).strip()))
@@ -285,10 +337,93 @@ class StudioController:
         self._selection = self._load_selection_file()
         return dict(self._selection)
 
+    def configure_backend(
+        self,
+        provider: str,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        model: str | None = None,
+    ) -> dict[str, Any]:
+        """Switch LLM backend strictly in-memory (API keys are never persisted to disk)."""
+        p = (provider or "").strip().lower()
+        key = (api_key or "").strip() or None
+        url = (base_url or "").strip() or None
+        mdl = (model or "").strip() or None
+        if p == "gemini":
+            new_backend: LLMBackend = GeminiBackend(api_key=key, model=mdl)
+        elif p == "openai":
+            new_backend = OpenAICompatibleBackend(api_key=key or "", base_url=url, model=mdl)
+        elif p in ("mcp", "relay"):
+            new_backend = RelayBackend()
+        else:
+            raise ValueError(f"Unsupported provider '{provider}' (use gemini|openai|mcp)")
+        with self._lock:
+            self.backend = new_backend
+            label = "MCP Companion Mode" if isinstance(new_backend, RelayBackend) else f"Connected to {new_backend.provider_name} ({new_backend.model_name})"
+            self._state = {"busy": False, "stage": "idle", "message": label, "attempt": 0}
+        return self.status()
+
+    def queue_pending_edit(self, instruction: str, selected_ids: list[str] | None = None) -> dict[str, Any]:
+        """Queue an edit intent + 3D selection in .archforge/studio_inbox.json for MCP Agents."""
+        text = instruction.strip()
+        if not text:
+            raise ValueError("instruction is required")
+        if selected_ids is not None:
+            self.set_selection(selected_ids)
+        active_sel = self.get_selection()["selected_ids"]
+        rec = {
+            "id": f"req_{int(time.time() * 1000)}",
+            "status": "pending",
+            "instruction": text,
+            "selected_ids": active_sel,
+            "created_at": round(time.time(), 3),
+        }
+        with self._lock:
+            _atomic_write_json(self._inbox_file(), rec)
+            self._state = {"busy": False, "stage": "queued", "message": "Queued for MCP Agent", "attempt": 0}
+        return {"status": "queued", "pending_edit": rec, "selection": self.get_selection()}
+
+    def get_pending_edit(self, include_context: bool = True) -> dict[str, Any]:
+        """Read pending browser edit intent (with optional packed spatial context & schema guide)."""
+        rec = self._load_inbox_file()
+        if rec is None:
+            return {"has_pending": False, "pending_edit": None}
+        out: dict[str, Any] = {"has_pending": True, "pending_edit": rec}
+        if include_context:
+            out["context"] = pack_selection_context(self.project_dir, rec.get("selected_ids") or [])
+            out["schema_guide"] = SCHEMA_CHEATSHEET
+        return out
+
+    def clear_pending_edit(self, status: str = "cleared") -> dict[str, Any]:
+        with self._lock:
+            self._resolve_inbox_locked(status=status)
+            if self._state.get("stage") == "queued":
+                self._state = {"busy": False, "stage": "idle", "message": "Ready", "attempt": 0}
+        return {"status": status, "has_pending": False}
+
     def status(self) -> dict[str, Any]:
         hdir = history_dir(self.project_dir)
         depth = len(list(hdir.glob("snapshot_*.json"))) if hdir.exists() else 0
-        return {"status": "ok", "project_dir": str(self.project_dir), "provider": self.backend.provider_name, "model": self.backend.model_name, "relay_mode": isinstance(self.backend, RelayBackend), "max_repairs": self.max_repairs, "history_depth": depth, "selection": self.get_selection(), **self._state}
+        pending = self._load_inbox_file()
+        state = dict(self._state)
+        if state.get("stage") == "queued" and pending is None:
+            state = {"busy": False, "stage": "idle", "message": "Applied by MCP Agent", "attempt": 0}
+            self._state = state
+        return {
+            "status": "ok",
+            "project_dir": str(self.project_dir),
+            "provider": self.backend.provider_name,
+            "model": self.backend.model_name,
+            "base_url": getattr(self.backend, "base_url", None),
+            "direct_connected": not isinstance(self.backend, RelayBackend),
+            "relay_mode": isinstance(self.backend, RelayBackend),
+            "max_repairs": self.max_repairs,
+            "history_depth": depth,
+            "selection": self.get_selection(),
+            "pending_edit": pending,
+            "mcp_config": build_mcp_config(self.project_dir),
+            **state,
+        }
 
     def _evaluate_candidate(self, payload: dict[str, Any], before_raw: dict[str, Any], before_model: CompiledModel | None) -> tuple[dict[str, Any], CompiledModel, dict[str, Any], dict[str, Any]]:
         if _is_full_gene_payload(payload):
@@ -355,6 +490,7 @@ class StudioController:
                 if gate["passed"]:
                     snap = _push_snapshot(self.project_dir, before_raw)
                     _atomic_write_json(gene_path(self.project_dir), candidate_raw)
+                    self._resolve_inbox_locked(status="resolved")
                     emit("applied", f"Applied cleanly (repairs: {attempt})", attempt)
                     return {
                         "status": "applied", "committed": True, "attempts": attempt + 1, "repairs_used": attempt,

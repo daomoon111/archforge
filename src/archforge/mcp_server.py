@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import contextlib, json, sys
+import contextlib, json, sys, time
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -10,7 +10,13 @@ from .compiler import compile_gene
 from .schema import parse_design_gene
 from .spatial_query import run_spatial_queries
 from .state import gene_path, load_raw_gene
-from .studio import RelayBackend, StudioController, pack_selection_context
+from .studio import (
+    SCHEMA_CHEATSHEET,
+    STUDIO_SYSTEM_PROMPT,
+    RelayBackend,
+    StudioController,
+    pack_selection_context,
+)
 
 _PROTOCOL_VERSION = "2024-11-05"
 _SERVER_INFO = {"name": "archforge", "version": "0.4.0"}
@@ -24,7 +30,11 @@ def _tool_def(name: str, desc: str, props: dict[str, Any], required: list[str] |
 
 
 _TOOLS: list[dict[str, Any]] = [
-    _tool_def("archforge_get_selection", "Return 3D viewport selection IDs, Z-up bounding boxes, and source element JSON.", {}),
+    _tool_def("archforge_get_schema", "Return compact DesignGene / PatchSpec schema cheat-sheet and B-Rep physics rules.", {}),
+    _tool_def("archforge_get_selection", "Return 3D viewport selection IDs, Z-up bounding boxes, source element JSON, and any pending edit.", {}),
+    _tool_def("archforge_get_pending_edit", "Fetch the latest browser-queued edit instruction with anchored 3D selection context (optional short poll wait_sec <= 25).", {
+        "wait_sec": {"type": "number", "minimum": 0, "maximum": 25, "default": 0},
+    }),
     _tool_def("archforge_inspect", "Compile the project and return summary, metrics, or compiled element list.", {
         "section": {"type": "string", "enum": ["summary", "elements", "metrics"], "default": "summary"},
     }),
@@ -51,6 +61,16 @@ class ArchforgeMCPServer:
         return raw, model
 
     def _dispatch_tool(self, name: str, args: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        if name == "archforge_get_schema":
+            return {"schema_guide": SCHEMA_CHEATSHEET, "system_rules": STUDIO_SYSTEM_PROMPT}, False
+        if name == "archforge_get_pending_edit":
+            wait_sec = min(25.0, max(0.0, float(args.get("wait_sec") or 0.0)))
+            deadline = time.monotonic() + wait_sec
+            while True:
+                pending = self._ctrl.get_pending_edit(include_context=True)
+                if pending.get("has_pending") or time.monotonic() >= deadline:
+                    return pending, False
+                time.sleep(min(0.25, max(0.02, deadline - time.monotonic())))
         if name == "archforge_get_selection":
             sel = self._ctrl.get_selection()
             ids = sel.get("selected_ids", [])
@@ -59,6 +79,7 @@ class ArchforgeMCPServer:
                 "selected_ids": ids, "updated_at": sel.get("updated_at", 0.0), "details": sel.get("details", []),
                 "selected_instances": ctx.get("selected_instances", []),
                 "selected_source_elements": ctx.get("selected_source_elements", []), "context": ctx,
+                "pending_edit": self._ctrl.get_pending_edit(include_context=False).get("pending_edit"),
             }, False
         if name == "archforge_inspect":
             section = str(args.get("section") or "summary").strip().lower()

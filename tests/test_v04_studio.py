@@ -506,6 +506,8 @@ def test_selection_grounding_and_system_prompt_contract(tmp_path: Path) -> None:
 
     assert "Face.make_surface" in STUDIO_SYSTEM_PROMPT
     assert "Roger Maitland" in STUDIO_SYSTEM_PROMPT
+    assert "ProfileSpec" in STUDIO_SYSTEM_PROMPT
+    assert "VoidSpec" in STUDIO_SYSTEM_PROMPT
 
 
 def test_evaluate_physics_gate_four_tiers() -> None:
@@ -876,12 +878,14 @@ def test_mcp_server_jsonrpc_all_five_tools(tmp_path: Path) -> None:
     notif_resp = mcp.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert notif_resp is None
 
-    # 3. tools/list -> exact 5 tools
+    # 3. tools/list -> exact 7 tools (including schema + pending-edit inbox)
     list_resp = mcp.handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
     assert list_resp is not None
     tool_names = {t["name"] for t in list_resp["result"]["tools"]}
     assert tool_names == {
+        "archforge_get_schema",
         "archforge_get_selection",
+        "archforge_get_pending_edit",
         "archforge_inspect",
         "archforge_query_physics",
         "archforge_apply_patch",
@@ -901,6 +905,13 @@ def test_mcp_server_jsonrpc_all_five_tools(tmp_path: Path) -> None:
         result = resp["result"]
         assert isinstance(result["content"], list) and result["content"][0]["type"] == "text"
         return bool(result["isError"]), json.loads(result["content"][0]["text"])
+
+    # 3b. archforge_get_schema -> returns compact schema cheat-sheet & B-Rep rules
+    is_err, schema_data = _call_tool(20, "archforge_get_schema", {})
+    assert is_err is False
+    assert "ProfileSpec" in schema_data["schema_guide"]
+    assert "custom_b123d" in schema_data["schema_guide"]
+    assert "Face.make_surface" in schema_data["system_rules"]
 
     # 4. archforge_get_selection
     is_err, sel_data = _call_tool(3, "archforge_get_selection", {})
@@ -951,3 +962,104 @@ def test_mcp_server_jsonrpc_all_five_tools(tmp_path: Path) -> None:
     assert is_err is False
     assert undo_data.get("status") == "undone"
     assert [e["id"] for e in load_raw_gene(proj)["elements"]] == ["base_box"]
+
+
+def test_studio_in_memory_config_and_mcp_inbox_flow(tmp_path: Path) -> None:
+    """12. In-memory /api/studio/config never persists keys; browser inbox -> MCP apply auto-resolves."""
+    proj = tmp_path / "mcp_inbox_proj"
+    gpath = _write_project(
+        proj,
+        _gene_dict([_rect_box("base_box", cx=0.0, cy=0.0, width=2.0, depth=2.0, height=3.0)]),
+    )
+    ctrl = StudioController(proj, backend=RelayBackend())
+    srv = SandboxWatchServer([gpath], port=0, debounce_sec=0.05, poll_interval_sec=0.02, studio_controller=ctrl)
+    srv.start_background()
+    secret_key = "SUPER-SECRET-IN-MEMORY-ONLY-KEY"
+    try:
+        # Initial keyless state is MCP Companion Mode with ready-to-copy mcp_config
+        code, st0 = _http_json(srv.port, "GET", "/api/studio/status")
+        assert code == 200
+        assert st0["direct_connected"] is False
+        assert "archforge" in st0["mcp_config"]["mcpServers"]
+
+        # Switch to Gemini in-memory via POST /api/studio/config -> secret NEVER persisted or returned
+        code, st1 = _http_json(
+            srv.port,
+            "POST",
+            "/api/studio/config",
+            {"provider": "gemini", "api_key": secret_key, "model": "gemini-2.5-flash"},
+        )
+        assert code == 200
+        assert st1["direct_connected"] is True
+        assert st1["provider"] == "gemini"
+        assert secret_key not in json.dumps(st1)
+        for fp in proj.rglob("*"):
+            if fp.is_file():
+                assert secret_key not in fp.read_text(encoding="utf-8", errors="ignore")
+
+        # Switch to keyless localhost Ollama works without API key
+        code, st_ollama = _http_json(
+            srv.port,
+            "POST",
+            "/api/studio/config",
+            {"provider": "openai", "base_url": "http://localhost:11434/v1", "model": "qwen2.5-coder"},
+        )
+        assert code == 200
+        assert st_ollama["direct_connected"] is True
+        assert st_ollama["provider"] == "openai"
+
+        # Switch back to MCP mode
+        code, st2 = _http_json(srv.port, "POST", "/api/studio/config", {"provider": "mcp"})
+        assert code == 200
+        assert st2["direct_connected"] is False
+
+        # Queue an edit from the browser into .archforge/studio_inbox.json
+        code, q_res = _http_json(
+            srv.port,
+            "POST",
+            "/api/studio/inbox",
+            {"instruction": "Add an east pavilion 5m away", "selected_ids": ["base_box"]},
+        )
+        assert code == 200
+        assert q_res["status"] == "queued"
+        assert q_res["pending_edit"]["instruction"] == "Add an east pavilion 5m away"
+
+        # External MCP server picks up pending edit + packed context + schema guide
+        mcp = ArchforgeMCPServer(proj)
+        resp = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 101,
+                "method": "tools/call",
+                "params": {"name": "archforge_get_pending_edit", "arguments": {"wait_sec": 0}},
+            }
+        )
+        assert resp is not None and resp["result"]["isError"] is False
+        pending_payload = json.loads(resp["result"]["content"][0]["text"])
+        assert pending_payload["has_pending"] is True
+        assert pending_payload["pending_edit"]["selected_ids"] == ["base_box"]
+        assert pending_payload["context"]["selected_source_elements"][0]["id"] == "base_box"
+        assert "ProfileSpec" in pending_payload["schema_guide"]
+
+        # External MCP server applies valid patch -> auto-resolves inbox
+        good_patch = {
+            "description": "Add east pavilion",
+            "upsert_elements": [_rect_box("east_pav", cx=5.0, cy=0.0, width=2.0, depth=2.0, height=3.0)],
+        }
+        apply_resp = mcp.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 102,
+                "method": "tools/call",
+                "params": {"name": "archforge_apply_patch", "arguments": {"patch": good_patch}},
+            }
+        )
+        assert apply_resp is not None and apply_resp["result"]["isError"] is False
+
+        # Studio HTTP status immediately reflects resolved inbox
+        code, st_after = _http_json(srv.port, "GET", "/api/studio/status")
+        assert code == 200
+        assert st_after["pending_edit"] is None
+        assert st_after["stage"] == "idle"
+    finally:
+        srv.shutdown()

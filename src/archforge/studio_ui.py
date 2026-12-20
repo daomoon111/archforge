@@ -3,39 +3,102 @@
 from __future__ import annotations
 
 _STUDIO_UI_SNIPPET = r"""<style>
-#studio-dock{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:45;width:min(760px,calc(100vw - 24px));background:var(--panel,rgba(18,20,24,.92));border:1px solid var(--border,rgba(255,255,255,.14));border-radius:12px;padding:8px 10px;color:var(--text,#f3f4f6);font:12px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.45);backdrop-filter:blur(10px);box-sizing:border-box}
-#studio-pills{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:6px;min-height:22px;max-height:66px;overflow-y:auto} .st-hint{color:var(--muted,#9ca3af);font-size:11px}
-.st-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:var(--accent-soft,rgba(224,159,82,.16));border:1px solid var(--accent,#e09f52);color:var(--text,#f3f4f6);font-size:11px;max-width:100%} .st-pill b{color:var(--accent,#e09f52);font-weight:600} .st-pill button{background:none;border:none;color:var(--muted,#9ca3af);cursor:pointer;padding:0 2px;font-size:13px;line-height:1} .st-pill button:hover{color:var(--err,#f87171)}
-.st-row{display:flex;gap:6px;align-items:center} #studio-input{flex:1;min-width:0;background:var(--bg,#0f1115);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:8px;padding:7px 10px;font-size:12px;outline:none} #studio-input:focus{border-color:var(--accent,#e09f52)}
-.st-btn{background:var(--bg,#161920);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.18));border-radius:8px;padding:7px 11px;font-size:12px;cursor:pointer;white-space:nowrap} .st-btn.pri{background:var(--accent,#e09f52);color:#111;border-color:var(--accent,#e09f52);font-weight:600} .st-btn:disabled{opacity:.48;cursor:not-allowed}
-#studio-status{margin-top:5px;font-size:11px;color:var(--muted,#9ca3af);display:flex;justify-content:space-between;gap:8px;align-items:center} #studio-status.ok{color:var(--ok,#34d399)} #studio-status.err{color:var(--err,#f87171)} #studio-status.busy{color:var(--accent,#e09f52)}
-#studio-relay{display:none;margin-top:7px;padding-top:7px;border-top:1px solid var(--border,rgba(255,255,255,.12))} #studio-relay.open{display:block} #studio-relay-bar{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;color:var(--muted,#9ca3af)}
-#studio-relay-json{width:100%;box-sizing:border-box;min-height:64px;max-height:140px;resize:vertical;background:var(--bg,#0f1115);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:7px;padding:6px 8px;font:11px/1.35 ui-monospace,Consolas,monospace} #studio-relay-err{margin-top:4px;font-size:11px;color:var(--err,#f87171);white-space:pre-wrap;display:none}
+#studio-dock{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:45;width:min(780px,calc(100vw - 24px));background:var(--panel,rgba(18,20,24,.94));border:1px solid var(--border,rgba(255,255,255,.14));border-radius:12px;padding:8px 10px;color:var(--text,#f3f4f6);font:12px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.45);backdrop-filter:blur(10px);box-sizing:border-box}
+.st-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+#studio-pills{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:22px;max-height:56px;overflow-y:auto;flex:1;min-width:0}
+.st-tools{display:flex;gap:5px;flex-shrink:0}
+.st-hint{color:var(--muted,#9ca3af);font-size:11px}
+.st-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;background:var(--accent-soft,rgba(224,159,82,.16));border:1px solid var(--accent,#e09f52);color:var(--text,#f3f4f6);font-size:11px;max-width:100%}
+.st-pill b{color:var(--accent,#e09f52);font-weight:600}
+.st-pill button{background:none;border:none;color:var(--muted,#9ca3af);cursor:pointer;padding:0 2px;font-size:13px;line-height:1}
+.st-pill button:hover{color:var(--err,#f87171)}
+.st-row{display:flex;gap:6px;align-items:center}
+#studio-input,.st-field{flex:1;min-width:0;background:var(--bg,#0f1115);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:8px;padding:7px 10px;font-size:12px;outline:none;box-sizing:border-box}
+#studio-input:focus,.st-field:focus{border-color:var(--accent,#e09f52)}
+.st-btn{background:var(--bg,#161920);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.18));border-radius:8px;padding:7px 11px;font-size:12px;cursor:pointer;white-space:nowrap}
+.st-btn.sm{padding:3px 8px;font-size:11px;border-radius:6px}
+.st-btn.pri{background:var(--accent,#e09f52);color:#111;border-color:var(--accent,#e09f52);font-weight:600}
+.st-btn.on{border-color:var(--ok,#34d399);color:var(--ok,#34d399)}
+.st-btn.active{border-color:var(--accent,#e09f52);color:var(--accent,#e09f52)}
+.st-btn:disabled{opacity:.48;cursor:not-allowed}
+#studio-status{margin-top:5px;font-size:11px;color:var(--muted,#9ca3af);display:flex;justify-content:space-between;gap:8px;align-items:center}
+#studio-status.ok{color:var(--ok,#34d399)} #studio-status.err{color:var(--err,#f87171)} #studio-status.busy{color:var(--accent,#e09f52)}
+.st-link{background:none;border:none;color:var(--accent,#e09f52);cursor:pointer;font-size:11px;padding:0 4px;text-decoration:underline}
+.st-drawer{display:none;margin-top:7px;padding-top:7px;border-top:1px solid var(--border,rgba(255,255,255,.12))}
+.st-drawer.open{display:block}
+.st-grid{display:grid;grid-template-columns:130px 1fr 1fr;gap:6px;margin-bottom:6px}
+#studio-mcp-json{margin:5px 0;padding:7px 8px;background:var(--bg,#0f1115);border:1px solid var(--border,rgba(255,255,255,.14));border-radius:7px;font:11px/1.35 ui-monospace,Consolas,monospace;overflow-x:auto;max-height:92px;color:#d1d5db}
+#studio-manual-box{display:none;margin-top:6px} #studio-manual-box.open{display:block}
+#studio-manual-json{width:100%;box-sizing:border-box;min-height:58px;max-height:130px;resize:vertical;background:var(--bg,#0f1115);color:var(--text,#f3f4f6);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:7px;padding:6px 8px;font:11px/1.35 ui-monospace,Consolas,monospace}
+#studio-manual-err{margin-top:4px;font-size:11px;color:var(--err,#f87171);white-space:pre-wrap;display:none}
 </style>
 <div id="studio-dock" class="studio-ui">
-  <div id="studio-pills"><span class="st-hint">Global / Empty-Project Mode · Click 3D part (Shift multi-select)</span></div>
-  <div class="st-row"><input id="studio-input" type="text" placeholder="Describe architectural change... (Enter to send)" autocomplete="off" /><button id="studio-send" class="st-btn pri" type="button">Send</button><button id="studio-undo" class="st-btn" type="button">Undo</button></div>
-  <div id="studio-status"><span id="studio-status-txt">Ready</span><span id="studio-provider"></span></div>
-  <div id="studio-relay">
-    <div id="studio-relay-bar"><span>Relay Mode · Copy prompt to external AI, then paste JSON below</span><span class="st-row"><button id="studio-copy-prompt" class="st-btn" type="button">Copy Prompt</button><button id="studio-relay-apply" class="st-btn pri" type="button">Apply JSON</button></span></div>
-    <textarea id="studio-relay-json" placeholder="Paste DesignGene or PatchSpec JSON returned by external AI..."></textarea>
-    <div id="studio-relay-err"></div>
+  <div class="st-top">
+    <div id="studio-pills"><span class="st-hint">Click any 3D part to anchor · Shift multi-select</span></div>
+    <div class="st-tools">
+      <button id="studio-cfg-btn" class="st-btn sm" type="button">Connect AI</button>
+      <button id="studio-mcp-btn" class="st-btn sm" type="button">MCP</button>
+    </div>
+  </div>
+  <div class="st-row">
+    <input id="studio-input" type="text" placeholder="Anchor a 3D part &amp; queue an edit for your MCP Agent... (or Connect AI)" autocomplete="off" />
+    <button id="studio-send" class="st-btn pri" type="button">Queue for Agent</button>
+    <button id="studio-undo" class="st-btn" type="button">Undo</button>
+  </div>
+  <div id="studio-status">
+    <span><span id="studio-status-txt">Ready</span><button id="studio-cancel-q" class="st-link" type="button" style="display:none">Cancel</button></span>
+    <span id="studio-provider"></span>
+  </div>
+  <div id="studio-cfg" class="st-drawer">
+    <div class="st-grid">
+      <select id="studio-cfg-prov" class="st-field">
+        <option value="gemini">Gemini API</option>
+        <option value="openai">OpenAI / Ollama</option>
+        <option value="mcp">MCP Only (No Key)</option>
+      </select>
+      <input id="studio-cfg-model" class="st-field" type="text" placeholder="Model (e.g. gemini-2.5-flash)" />
+      <input id="studio-cfg-key" class="st-field" type="password" placeholder="API Key (optional for localhost Ollama)" autocomplete="off" />
+    </div>
+    <div class="st-row">
+      <input id="studio-cfg-url" class="st-field" type="text" placeholder="Base URL (e.g. https://api.openai.com/v1 or http://localhost:11434/v1)" style="display:none" />
+      <span class="st-hint" style="flex:1">In-memory only — keys are never written to disk.</span>
+      <button id="studio-cfg-save" class="st-btn sm pri" type="button">Save &amp; Connect</button>
+    </div>
+  </div>
+  <div id="studio-mcp" class="st-drawer">
+    <div class="st-row" style="justify-content:space-between">
+      <span class="st-hint">Add to Claude Code / Cursor / Antigravity MCP config — zero copy-paste edits.</span>
+      <span class="st-row">
+        <button id="studio-copy-mcp" class="st-btn sm pri" type="button">Copy MCP Config</button>
+        <button id="studio-toggle-manual" class="st-btn sm" type="button">Manual JSON</button>
+      </span>
+    </div>
+    <pre id="studio-mcp-json">{}</pre>
+    <div id="studio-manual-box">
+      <textarea id="studio-manual-json" placeholder="Optional: paste a JSON patch or full model here to apply directly..."></textarea>
+      <div class="st-row" style="justify-content:flex-end;margin-top:4px">
+        <button id="studio-manual-apply" class="st-btn sm pri" type="button">Apply JSON</button>
+      </div>
+      <div id="studio-manual-err"></div>
+    </div>
   </div>
 </div>
 <script>
 (function(){
   const $ = (id) => document.getElementById(id);
   const pillsEl = $("studio-pills"), inputEl = $("studio-input"), sendBtn = $("studio-send"), undoBtn = $("studio-undo");
-  const statusEl = $("studio-status"), statusTxt = $("studio-status-txt"), provEl = $("studio-provider");
-  const relayEl = $("studio-relay"), relayJsonEl = $("studio-relay-json"), relayErrEl = $("studio-relay-err");
-  const copyPromptBtn = $("studio-copy-prompt"), applyJsonBtn = $("studio-relay-apply");
-  let selectedIds = [], boxHelpers = [], busy = false, relayMode = false, currentPrompt = "", lastInstruction = "";
+  const statusEl = $("studio-status"), statusTxt = $("studio-status-txt"), provEl = $("studio-provider"), cancelQBtn = $("studio-cancel-q");
+  const cfgBtn = $("studio-cfg-btn"), mcpBtn = $("studio-mcp-btn"), cfgDrw = $("studio-cfg"), mcpDrw = $("studio-mcp");
+  const cfgProv = $("studio-cfg-prov"), cfgModel = $("studio-cfg-model"), cfgKey = $("studio-cfg-key"), cfgUrl = $("studio-cfg-url"), cfgSave = $("studio-cfg-save");
+  const mcpJsonEl = $("studio-mcp-json"), copyMcpBtn = $("studio-copy-mcp"), toggleManualBtn = $("studio-toggle-manual");
+  const manualBox = $("studio-manual-box"), manualJsonEl = $("studio-manual-json"), manualApplyBtn = $("studio-manual-apply"), manualErrEl = $("studio-manual-err");
+  let selectedIds = [], boxHelpers = [], busy = false, directConnected = false, mcpConfigText = "";
   const fmtZ = (v) => Number.isFinite(v) ? String(Math.round(v * 100) / 100) : "?";
   const toast = (msg, kind) => { if (typeof showToast === "function") showToast(msg, kind === "err" ? "error" : (kind || "ok"), false); };
   const findRec = (id) => (typeof meshRecords !== "undefined" && Array.isArray(meshRecords)) ? meshRecords.find((r) => r && r.data && r.data.id === id) || null : null;
-  const setStatus = (msg, cls) => { statusTxt.textContent = msg || "Ready"; statusEl.className = cls || ""; };
-  const setBusy = (flag) => { busy = !!flag; sendBtn.disabled = undoBtn.disabled = applyJsonBtn.disabled = busy; };
-  const setRelayErr = (text) => { relayErrEl.textContent = text || ""; relayErrEl.style.display = text ? "block" : "none"; };
+  const setStatus = (msg, cls, showCancel) => { statusTxt.textContent = msg || "Ready"; statusEl.className = cls || ""; cancelQBtn.style.display = showCancel ? "inline" : "none"; };
+  const setBusy = (flag) => { busy = !!flag; sendBtn.disabled = undoBtn.disabled = manualApplyBtn.disabled = cfgSave.disabled = busy; };
+  const setManualErr = (text) => { manualErrEl.textContent = text || ""; manualErrEl.style.display = text ? "block" : "none"; };
   function clearHelpers() {
     for (const h of boxHelpers) {
       if (typeof scene !== "undefined" && scene) scene.remove(h);
@@ -53,7 +116,7 @@ _STUDIO_UI_SNIPPET = r"""<style>
   }
   function renderPills() {
     pillsEl.textContent = "";
-    if (!selectedIds.length) { const sp = document.createElement("span"); sp.className = "st-hint"; sp.textContent = "Global / Empty-Project Mode · Click 3D part (Shift multi-select)"; pillsEl.appendChild(sp); return; }
+    if (!selectedIds.length) { const sp = document.createElement("span"); sp.className = "st-hint"; sp.textContent = "Click any 3D part to anchor · Shift multi-select"; pillsEl.appendChild(sp); return; }
     for (const id of selectedIds) {
       const rec = findRec(id), d = rec && rec.data ? rec.data : null;
       const pill = document.createElement("span"), lbl = document.createElement("b"), rm = document.createElement("button");
@@ -75,33 +138,70 @@ _STUDIO_UI_SNIPPET = r"""<style>
   }
   function updateSelection(nextIds, syncServer) {
     selectedIds = Array.from(new Set((nextIds || []).filter(Boolean))); renderPills(); refreshHighlights();
-    if (syncServer) api("/api/studio/selection", { selected_ids: selectedIds }).catch((e) => setStatus(`Selection sync failed: ${e.message}`, "err"));
+    if (syncServer) api("/api/studio/selection", { selected_ids: selectedIds }).catch((e) => setStatus(`Selection sync failed: ${e.message}`, "err", false));
+  }
+  function syncCfgInputs() {
+    const p = cfgProv.value;
+    cfgUrl.style.display = p === "openai" ? "block" : "none";
+    cfgModel.style.display = p === "mcp" ? "none" : "block";
+    cfgKey.style.display = p === "mcp" ? "none" : "block";
+    cfgModel.placeholder = p === "gemini" ? "Model (default: gemini-2.5-flash)" : "Model (e.g. gpt-4o-mini / qwen2.5-coder)";
+  }
+  function applyStatus(st) {
+    directConnected = !!st.direct_connected;
+    sendBtn.textContent = directConnected ? "Send" : "Queue for Agent";
+    inputEl.placeholder = directConnected ? "Describe your edit... (Enter to generate & auto-verify)" : "Anchor a 3D part & queue an edit for your MCP Agent... (or Connect AI)";
+    cfgBtn.className = "st-btn sm" + (directConnected ? " on" : "") + (cfgDrw.classList.contains("open") ? " active" : "");
+    cfgBtn.textContent = directConnected ? `AI: ${st.model || st.provider}` : "Connect AI";
+    mcpBtn.className = "st-btn sm" + (!directConnected ? " on" : "") + (mcpDrw.classList.contains("open") ? " active" : "");
+    provEl.textContent = directConnected ? `Direct AI · ${st.provider}` : "MCP Companion · Selection synced";
+    if (st.mcp_config) { mcpConfigText = JSON.stringify(st.mcp_config, null, 2); mcpJsonEl.textContent = mcpConfigText; }
+    if (st.pending_edit && st.pending_edit.instruction) {
+      const q = st.pending_edit.instruction;
+      setStatus(`Queued for MCP Agent: "${q.length > 48 ? q.slice(0, 48) + "…" : q}"`, "busy", true);
+    } else if (st.message) {
+      setStatus(st.message, st.stage === "failed" ? "err" : (st.busy ? "busy" : (st.stage === "applied" ? "ok" : "")), false);
+    }
+    if (st.selection && Array.isArray(st.selection.selected_ids) && st.selection.selected_ids.length) updateSelection(st.selection.selected_ids, false);
+  }
+  function refreshStatus() { return api("/api/studio/status").then(applyStatus).catch(() => {}); }
+  function openDrawer(which) {
+    const oCfg = which === "cfg" && !cfgDrw.classList.contains("open");
+    const oMcp = which === "mcp" && !mcpDrw.classList.contains("open");
+    cfgDrw.classList.toggle("open", oCfg); mcpDrw.classList.toggle("open", oMcp);
+    cfgBtn.classList.toggle("active", oCfg); mcpBtn.classList.toggle("active", oMcp);
   }
   function formatFailures(res) {
     const parts = []; if (res.error) parts.push(res.error);
     if (Array.isArray(res.failures) && res.failures.length) parts.push(res.failures.map((f) => typeof f === "string" ? f : (f.message || JSON.stringify(f))).join("; "));
     return parts.join(" | ") || "Edit rejected by physics court";
   }
-  async function submitEdit(manualJson) {
+  async function submitAction(manualJson) {
     if (busy) return;
-    const instruction = inputEl.value.trim() || (manualJson ? (lastInstruction || "Apply manual JSON") : "");
-    if (!instruction) { toast("Enter an architectural instruction first", "err"); return; }
-    lastInstruction = instruction; setBusy(true); setRelayErr(""); setStatus(manualJson ? "Verifying pasted JSON..." : "Generating...", "busy");
+    const instruction = inputEl.value.trim() || (manualJson ? "Apply manual JSON" : "");
+    if (!instruction) { toast("Enter an edit instruction first", "err"); return; }
+    setBusy(true); setManualErr("");
     try {
+      if (!manualJson && !directConnected) {
+        await api("/api/studio/inbox", { instruction, selected_ids: selectedIds });
+        inputEl.value = "";
+        setStatus(`Queued for MCP Agent: "${instruction.length > 48 ? instruction.slice(0, 48) + "…" : instruction}"`, "busy", true);
+        toast("Queued for MCP Agent (no copy-paste needed)", "ok");
+        return;
+      }
+      setStatus(manualJson ? "Verifying B-Rep physics..." : "Generating...", "busy", false);
       const res = await api("/api/studio/edit", { instruction, selected_ids: selectedIds, manual_json: manualJson || null });
       if (res.status === "applied") {
-        inputEl.value = ""; if (manualJson) relayJsonEl.value = "";
+        inputEl.value = ""; if (manualJson) manualJsonEl.value = "";
         const wn = Array.isArray(res.warnings) ? res.warnings.length : 0;
-        setStatus(`Applied v${res.version ?? ""} (repairs: ${res.repairs_used ?? 0}${wn ? `, warnings: ${wn}` : ""})`, "ok"); toast(`Applied v${res.version ?? ""}`, "ok");
-      } else if (res.status === "relay_prompt") {
-        relayMode = true; currentPrompt = res.prompt || ""; relayEl.classList.add("open");
-        setStatus("Relay prompt ready — copy prompt to external AI & paste JSON", "busy"); toast("Relay prompt ready", "info");
-      } else if (res.status === "needs_repair") {
-        relayMode = true; if (res.repair_prompt || res.prompt) currentPrompt = res.repair_prompt || res.prompt;
-        relayEl.classList.add("open"); const reason = formatFailures(res);
-        setRelayErr(reason); setStatus(`Physics rejected: ${reason}`, "err"); toast("Physics court rejected — copy repair prompt", "err");
-      } else { const reason = formatFailures(res); setStatus(`Failed: ${reason}`, "err"); toast(reason, "err"); }
-    } catch (e) { setStatus(`Error: ${e.message}`, "err"); toast(e.message, "err"); } finally { setBusy(false); }
+        setStatus(`Applied v${res.version ?? ""} (repairs: ${res.repairs_used ?? 0}${wn ? `, warnings: ${wn}` : ""})`, "ok", false);
+        toast(`Applied v${res.version ?? ""}`, "ok");
+      } else {
+        const reason = formatFailures(res);
+        if (manualJson) setManualErr(reason);
+        setStatus(`Rejected: ${reason}`, "err", false); toast(reason, "err");
+      }
+    } catch (e) { setStatus(`Error: ${e.message}`, "err", false); toast(e.message, "err"); } finally { setBusy(false); }
   }
   window.addEventListener("archforge:pick", (ev) => {
     ev.preventDefault(); if (typeof hidePickCapsule === "function") hidePickCapsule();
@@ -114,40 +214,49 @@ _STUDIO_UI_SNIPPET = r"""<style>
     const d = ev.detail || {}, v0 = d.variants && d.variants[0];
     if (d.prevMeshCount === 0 && v0 && v0.meshes && v0.meshes.length > 0 && v0.camera_presets && v0.camera_presets[0] && typeof goToPreset === "function") goToPreset(v0.camera_presets[0]);
     const alive = selectedIds.filter((id) => !!findRec(id)); updateSelection(alive, alive.length !== selectedIds.length);
+    refreshStatus();
   });
   if (window.__archforge_sse) {
     window.__archforge_sse.addEventListener("studio_status", (ev) => {
       try {
         const s = JSON.parse(ev.data || "{}"), st = s.stage || "", att = s.attempt ? ` (${s.attempt}/${s.max_repairs || 2})` : "";
-        setStatus(s.message || (st === "repairing" ? `Auto-repairing${att}` : st), st === "failed" ? "err" : (st === "applied" ? "ok" : "busy"));
+        setStatus(s.message || (st === "repairing" ? `Auto-repairing${att}` : st), st === "failed" ? "err" : (st === "applied" ? "ok" : "busy"), st === "queued");
       } catch (_) {}
     });
   }
-  sendBtn.onclick = () => submitEdit(null);
-  inputEl.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); submitEdit(null); } });
+  cfgBtn.onclick = () => openDrawer("cfg"); mcpBtn.onclick = () => openDrawer("mcp");
+  cfgProv.onchange = syncCfgInputs; syncCfgInputs();
+  cfgSave.onclick = async () => {
+    if (busy) return; setBusy(true);
+    try {
+      const st = await api("/api/studio/config", { provider: cfgProv.value, model: cfgModel.value.trim() || null, api_key: cfgKey.value.trim() || null, base_url: cfgUrl.value.trim() || null });
+      cfgKey.value = ""; cfgDrw.classList.remove("open"); applyStatus(st);
+      toast(st.direct_connected ? `Connected to ${st.model}` : "Switched to MCP Mode", "ok");
+    } catch (e) { toast(e.message, "err"); setStatus(`Config error: ${e.message}`, "err", false); } finally { setBusy(false); }
+  };
+  copyMcpBtn.onclick = () => {
+    if (!mcpConfigText) return;
+    if (typeof copyTextSafe === "function") copyTextSafe(mcpConfigText); else if (navigator.clipboard) navigator.clipboard.writeText(mcpConfigText).catch(() => {});
+    toast("MCP config copied", "ok");
+  };
+  toggleManualBtn.onclick = () => manualBox.classList.toggle("open");
+  manualApplyBtn.onclick = () => { const txt = manualJsonEl.value.trim(); if (!txt) { toast("Paste JSON first", "err"); return; } return submitAction(txt); };
+  cancelQBtn.onclick = () => api("/api/studio/inbox/clear", {}).then(() => { setStatus("Ready", "", false); toast("Cleared queued edit", "info"); }).catch(() => {});
+  sendBtn.onclick = () => submitAction(null);
+  inputEl.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); submitAction(null); } });
   undoBtn.onclick = async () => {
     if (busy) return; setBusy(true);
     try {
       const res = await api("/api/studio/undo", {});
-      if (res.status === "undone") { setStatus(`Undone to v${res.version ?? ""} (remaining: ${res.remaining_snapshots ?? 0})`, "ok"); toast("Undone last edit", "ok"); }
-      else { setStatus(res.message || "Nothing to undo", ""); toast(res.message || "Nothing to undo", "info"); }
-    } catch (e) { setStatus(`Undo error: ${e.message}`, "err"); toast(e.message, "err"); } finally { setBusy(false); }
+      if (res.status === "undone") { setStatus(`Undone to v${res.version ?? ""} (remaining: ${res.remaining_snapshots ?? 0})`, "ok", false); toast("Undone last edit", "ok"); }
+      else { setStatus(res.message || "Nothing to undo", "", false); toast(res.message || "Nothing to undo", "info"); }
+    } catch (e) { setStatus(`Undo error: ${e.message}`, "err", false); toast(e.message, "err"); } finally { setBusy(false); }
   };
-  copyPromptBtn.onclick = () => {
-    if (!currentPrompt) { toast("Submit an instruction first to build a prompt", "info"); return; }
-    if (typeof copyTextSafe === "function") copyTextSafe(currentPrompt); else if (navigator.clipboard) navigator.clipboard.writeText(currentPrompt).catch(() => {});
-    toast("Prompt copied", "ok");
-  };
-  applyJsonBtn.onclick = () => { const txt = relayJsonEl.value.trim(); if (!txt) { toast("Paste JSON first", "err"); return; } return submitEdit(txt); };
-  api("/api/studio/status").then((st) => {
-    relayMode = !!st.relay_mode; provEl.textContent = st.provider ? `${st.provider}${st.model ? " · " + st.model : ""}` : "";
-    if (relayMode) relayEl.classList.add("open"); if (st.message) setStatus(st.message, st.stage === "failed" ? "err" : (st.busy ? "busy" : ""));
-    if (st.selection && Array.isArray(st.selection.selected_ids) && st.selection.selected_ids.length) updateSelection(st.selection.selected_ids, false);
-  }).catch(() => {});
+  refreshStatus();
 })();
 </script>"""
 
 
 def render_studio_ui_snippet() -> str:
-    """Return the self-contained Studio Mode HTML/CSS/JS snippet (<= 150 lines)."""
+    """Return the self-contained Studio Mode HTML/CSS/JS snippet."""
     return _STUDIO_UI_SNIPPET
